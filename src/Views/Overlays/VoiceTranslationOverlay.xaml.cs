@@ -11,11 +11,20 @@ namespace AlctClient.Views.Overlays;
 public partial class VoiceTranslationOverlay : Window
 {
     private const int AUTO_HIDE_DELAY_MS = 5000;
+    private const int AUTO_HIDE_MAX_HOLD_MS = 30000;  // 번역이 영영 안 올 때를 대비한 보류 상한
 
-    // 최소 표시시간: 기본 + 글자당 가산, 상한은 AUTO_HIDE보다 짧게 (대기열이 auto-hide 전에 소화되도록)
+    // 최소 표시시간: 기본 + 글자당 가산
     private const int DISPLAY_BASE_MS = 1000;
     private const int DISPLAY_PER_CHAR_MS = 60;
     private const int DISPLAY_MAX_MS = 4000;
+
+    // 대기열이 밀렸을 때 표시시간을 압축해 따라잡는다 - 병합보다 우선하는 수단
+    private const int DISPLAY_MIN_MS = 700;       // 압축 하한. 이 아래로 줄이면 읽기 전에 넘어감
+    private const int BACKLOG_BUDGET_MS = 4000;   // 밀린 쌍들을 이 시간 안에 소화하는 것을 목표로 압축
+
+    // 압축만으로 못 따라잡을 때만 병합 - 무제한 병합은 읽을 수 없는 덩어리를 만든다
+    private const int MERGE_BACKLOG_THRESHOLD = 3;  // 대기열이 이보다 길 때만 병합 시작
+    private const int MAX_MERGE_PER_ADVANCE = 1;    // 한 번에 추가로 합칠 최대 쌍 수
 
     private static readonly WpfColor BgColor = WpfColor.FromRgb(0x16, 0x14, 0x1F);
 
@@ -45,6 +54,7 @@ public partial class VoiceTranslationOverlay : Window
     private readonly Queue<SubtitleEntry> _entryQueue = new();
     private DateTime _displayUntil = DateTime.MinValue;
     private DispatcherTimer? _advanceTimer;
+    private DateTime _hideDeferredSince = DateTime.MinValue;  // 대기열 때문에 auto-hide를 미루기 시작한 시각
 
     // 실시간 발화 pending 패널
     private StackPanel? _pendingPanel;
@@ -333,13 +343,18 @@ public partial class VoiceTranslationOverlay : Window
 
         var entry = _entryQueue.Dequeue();
 
-        // 읽기 속도보다 빠르게 밀린 번역 완료 쌍들은 병합해서 한 번에 따라잡기
+        // 표시시간 압축(CalcDisplayTime)으로도 못 따라잡을 만큼 밀렸을 때만 병합해서 따라잡는다.
+        // 조건 없이 합치면 대기열 전체가 한 덩어리가 되어 읽기 전에 사라진다.
+        int merged = 0;
         while (entry.Translation != null &&
-               _entryQueue.Count > 0 && _entryQueue.Peek().Translation != null)
+               merged < MAX_MERGE_PER_ADVANCE &&
+               _entryQueue.Count > MERGE_BACKLOG_THRESHOLD &&
+               _entryQueue.Peek().Translation != null)
         {
             var next = _entryQueue.Dequeue();
             entry.Original    = JoinNonEmpty(entry.Original, next.Original);
             entry.Translation = JoinNonEmpty(entry.Translation, next.Translation!);
+            merged++;
         }
 
         DisplayEntry(entry);
@@ -372,8 +387,15 @@ public partial class VoiceTranslationOverlay : Window
             ScheduleAdvance();
     }
 
-    private static TimeSpan CalcDisplayTime(string text) =>
-        TimeSpan.FromMilliseconds(Math.Min(DISPLAY_MAX_MS, DISPLAY_BASE_MS + text.Length * DISPLAY_PER_CHAR_MS));
+    // 글자 수 기준 이상적 표시시간. 뒤에 밀린 쌍이 있으면 그만큼 압축하되 DISPLAY_MIN_MS는 보장한다.
+    private TimeSpan CalcDisplayTime(string text)
+    {
+        var ideal = Math.Min(DISPLAY_MAX_MS, DISPLAY_BASE_MS + text.Length * DISPLAY_PER_CHAR_MS);
+        if (_entryQueue.Count == 0) return TimeSpan.FromMilliseconds(ideal);
+
+        var budget = BACKLOG_BUDGET_MS / (_entryQueue.Count + 1);
+        return TimeSpan.FromMilliseconds(Math.Max(DISPLAY_MIN_MS, Math.Min(ideal, budget)));
+    }
 
     private void ScheduleAdvance()
     {
@@ -448,21 +470,46 @@ public partial class VoiceTranslationOverlay : Window
         _advanceTimer?.Stop();
         _advanceTimer = null;
         _displayUntil = DateTime.MinValue;
+        _hideDeferredSince = DateTime.MinValue;
     }
 
     // ── 자동 숨김 ─────────────────────────────────────────────────────────────
 
     private void ScheduleAutoHide()
     {
+        _hideDeferredSince = DateTime.MinValue;  // 새 내용이 표시됨 - 보류 시계 초기화
+        RestartHideTimer();
+    }
+
+    private void RestartHideTimer()
+    {
         _hideTimer?.Stop();
         _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(AUTO_HIDE_DELAY_MS) };
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
+            if (ShouldHoldForBacklog()) { RestartHideTimer(); return; }
+
+            // 대기열이 남은 채 여기 도달 = 보류 상한을 넘겨 표시 못 한 자막을 버린다.
+            // "자막이 쌓이다 사라진다" 신고가 오면 이 로그의 유무로 오버레이/모니터 중 어느 쪽인지 바로 갈린다.
+            if (_entryQueue.Count > 0)
+                Logger.Info("VoiceOverlay", $"Discarding {_entryQueue.Count} undisplayed subtitle(s) after {AUTO_HIDE_MAX_HOLD_MS}ms hold.");
+
             ClearAllContent();
             if (!_isEditMode) Hide();
         };
         _hideTimer.Start();
+    }
+
+    // ClearAllContent가 대기열을 통째로 비우므로, 아직 보여줄 쌍이 남았거나 현재 쌍의 번역을
+    // 기다리는 중이면 숨기지 않는다. 번역이 영영 안 오는 경우를 대비해 보류는 상한까지만.
+    private bool ShouldHoldForBacklog()
+    {
+        bool pending = _entryQueue.Count > 0 || (_currentEntry != null && _currentEntry.Translation == null);
+        if (!pending) return false;
+
+        if (_hideDeferredSince == DateTime.MinValue) _hideDeferredSince = DateTime.UtcNow;
+        return (DateTime.UtcNow - _hideDeferredSince).TotalMilliseconds < AUTO_HIDE_MAX_HOLD_MS;
     }
 
     // ── 입력 ──────────────────────────────────────────────────────────────────
