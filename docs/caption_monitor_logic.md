@@ -87,6 +87,16 @@ remaining    =           " 정말 좋네요"   (이번에 볼 부분)
 - 약한 경계(쉼표/공백)에서 너무 짧은 조각이 나오면 발사해도 의미 없는 번역이 되므로 보류한다 (`MIN_COMMIT_LENGTH / 2` 미만).
 - 길이 기준 `MIN_COMMIT_LENGTH`(100)은 **가중 길이**다: CJK 문자는 정보량이 라틴의 ~2배라 2로 센다(`EffectiveLength`). 즉 CJK ~50자 / 라틴 ~100자.
 
+**(c) 얼마나 쌓여야 끊나? (길이)** - 경계 종류에 따라 기준이 다르다.
+
+| 컷 종류 | 필요 길이 | 이유 |
+|---|---|---|
+| 문장 종결부호 | 조각이 `SHORT_COMMIT_LENGTH`(20) 이상 | 이미 완결된 문장 - 더 쌓일 때까지 기다릴 이유가 없다 |
+| 타임아웃(`MAX_PARTIAL_MS` 경과) | remaining이 `SHORT_COMMIT_LENGTH` 이상 | 길이가 안 차도 내보내 번역 공백을 6초로 묶는다 |
+| 그 외(쉼표/공백) | remaining이 `MIN_COMMIT_LENGTH` 이상 | 약한 경계는 조각이 커야 번역이 의미를 갖는다 |
+
+종결부호·타임아웃 예외가 없으면 5-3의 정체가 발생한다.
+
 ---
 
 ## 5. 과거에 터졌던 함정 (수정 완료, 회귀 테스트로 고정)
@@ -101,6 +111,28 @@ remaining    =           " 정말 좋네요"   (이번에 볼 부분)
 한 청크 길이를 좁게 제한하려고 경계 탐색 범위를 `MIN_COMMIT_LENGTH`로 막았더니, 쉼표 없이 길게 말하는 구간(앞 ~58자에 경계 없음)에서 **자를 곳을 못 찾아 영영 커밋 못 하고 쌓이다가**, `\n`이 뜨자 누적분을 한 번에 발사(698자 폭탄)했다.
 
 - **해결:** 경계 탐색 범위를 좁히지 않고 전체 remaining에서 마지막 경계를 찾는다. 청크 크기는 5-(a)의 6초 타임아웃이 자연스럽게 묶으므로 따로 상한을 두지 않는다.
+
+### 5-3. 마침표 직후 정체 (`CompletedSentence_CommitsWithoutWaitingForMinLength`)
+쉼 없이 이어지는 빠른 발화 구간에서 **번역이 수 초간 통째로 멈추는** 증상.
+
+- **예전:** 커밋 게이트가 `EffectiveLength(remaining) >= MIN_COMMIT_LENGTH`를 **먼저** 요구했다. 마침표에서 컷이 일어나면 `_lastRemaining`이 거의 0으로 리셋되므로, 그 뒤로는 remaining이 다시 가중 100을 채울 때까지 아무것도 못 보낸다. `MAX_PARTIAL_MS`(6초)는 `_stableCount` 조건만 우회할 뿐 **길이 조건 안쪽에 있어서** 이 정체를 못 푼다. 빠른 발화 구간엔 `\n`도 안 뜨고 `DEBOUNCE_MS`(800ms) 정지도 없어서, 완결된 문장을 손에 쥐고도 발송 경로가 전부 막힌다.
+- **현재:** 경계(`cut`)를 **먼저** 찾고 그 종류에 따라 길이 기준을 나눈다(4-(c)). 종결부호 컷은 `SHORT_COMMIT_LENGTH`(20)만 넘으면 즉시 커밋하고, 타임아웃 시에도 같은 낮은 기준을 적용해 번역 공백이 `MAX_PARTIAL_MS`를 넘지 않게 한다.
+
+> `SHORT_COMMIT_LENGTH`를 더 낮추면 `" powered up."` 같은 조각이 단독 발송돼 번역 품질이 무너진다(`GenuineContinuation_StripsCommittedPrefix_NoDuplicate`가 이 하한을 고정하고 있다).
+
+### 5-4. 롤링 버퍼로 완성 줄 유실 (`RolledOffLine_StillFires_WhenLineCountUnchanged`)
+Live Captions는 앞줄을 버리는 롤링 버퍼다(§1의 `poll n+1`).
+
+- **예전:** 완성 줄을 인덱스(`_firedLineCount`)로만 추적했다. 새 줄이 완성되는 poll에서 **동시에 앞줄이 밀려나면 줄 수가 그대로**라 `completedCount > _firedLineCount`가 성립하지 않고, 그 발화는 발송 루프에 영영 들어가지 못한다. 화면에는 pending으로 쌓이다가 줄이 넘어가는 순간 흔적 없이 사라진다. 빠른 발화일수록 롤링이 잦아 자주 터진다.
+- **현재:** `_committedText`를 텍스트로 들고 있는 것과 같은 논리로, 마지막으로 발송한 완성 줄을 `_lastFiredCompletedLine`에 **텍스트로** 기억하고 `FindResumeIndex`가 매 poll 그 줄을 되찾아 다음 인덱스부터 발송한다. 못 찾으면(STT가 그 줄을 재작성) 종전대로 인덱스 폴백.
+
+### 5-5. 경계 없는 CJK 발화의 무한 누적 (`BoundarylessRun_ForceCommits_AfterTimeout`)
+`FindLastBoundary`의 최후 수단은 **공백**인데, 일본어·중국어에는 띄어쓰기가 없다.
+
+- **예전:** 구두점 없이 이어지는 CJK 발화는 경계가 하나도 없어 `cut <= 0`으로 매번 즉시 return. `MAX_PARTIAL_MS` 타임아웃도 이 return 뒤에 있어 무력했다. `\n`이나 디바운스 정지가 올 때까지 pending에 무한정 쌓이고, 그동안 5-4의 롤링이 겹치면 쌓인 덩어리째 사라진다.
+- **현재:** 경계를 못 찾아도 타임아웃 + `MIN_COMMIT_LENGTH` 충족이면 흔들리는 꼬리(끝 10자)만 남기고 강제로 끊는다. 경계가 없다는 건 곧 띄어쓰기가 없다는 뜻이라 단어를 쪼갤 위험이 없다.
+
+> 자막이 쌓이다 사라진다는 신고가 또 오면, `alct.log`의 `[VoiceOverlay] Discarding N undisplayed subtitle(s)` 유무로 계층이 갈린다. 있으면 오버레이(번역이 제때 안 온 것), 없으면 모니터(발송 자체가 안 된 것).
 
 > 이 알고리즘은 타이밍 의존적이다. 진단 로그를 매 poll마다 동기 I/O로 찍으면 로그를 찍는 만큼 폴링이 느려져 버그가 가려진다. 폭탄은 **빠른 연속 발화**에서만 재현되므로, 로그를 찍은 후 버그 재현이 안 될 경우, 영상 2배속 등으로 발화속도를 늘린다.
 
@@ -121,11 +153,13 @@ remaining    =           " 정말 좋네요"   (이번에 볼 부분)
 | `POLL_MS` (50) | 폴링 주기 |
 | `DEBOUNCE_MS` (800) | 멈춤 판정 시간 (2차 발송) |
 | `MIN_COMMIT_LENGTH` (100) | 부분 커밋 최소 가중 길이 (CJK=2) |
+| `SHORT_COMMIT_LENGTH` (20) | 완결 문장/타임아웃 flush의 최소 가중 길이 |
 | `PREFIX_STABLE_COUNT` (3) | 앞부분 확정으로 보는 연속 안정 횟수 |
 | `MAX_PARTIAL_MS` (6000) | 강제 flush 타임아웃 (청크 크기 상한 역할) |
 | `FIRE_DEDUP_MS` (150) | 기계적 즉시 재발사 중복 차단 윈도우 |
 | `_lastText` | 직전 poll에서 읽은 전체 텍스트 (변화 감지용) |
-| `_firedLineCount` | 지금까지 발송 완료한 완성 줄 수 |
+| `_firedLineCount` | 지금까지 발송 완료한 완성 줄 수 (텍스트 추적 실패 시 폴백) |
+| `_lastFiredCompletedLine` | 마지막으로 발송한 완성 줄의 텍스트 (롤링 추적용) |
 | `_lastPartialLine` | 맨 끝의 진행 중 줄 |
 | `_committedText` | 현재 partial 중 이미 발송한 앞부분 (텍스트) |
 | `_lastRemaining` | 직전 poll의 uncommitted remaining |

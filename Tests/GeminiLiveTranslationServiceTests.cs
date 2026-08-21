@@ -1,4 +1,5 @@
 using AlctClient.Core;
+using System.Diagnostics;
 using Xunit;
 
 namespace AlctClient.Tests;
@@ -87,6 +88,25 @@ public class GeminiLiveTranslationServiceTests
         Assert.Equal("안녕하세요.", first);
         Assert.Equal("안녕하세요.", second);
         Assert.Equal(2, server.ConnectionCount);  // goAway 후 세션 재생성
+    }
+
+    // 블랙홀 회귀 테스트 - 서버가 응답하지 않을 때 호출이 무한정 매달리면 _gate와 호출부의 번역 큐가
+    // 함께 잡힌 채 풀리지 않아, 뒤따르는 발화의 원문만 오버레이에 쌓이다가 통째로 버려진다.
+    [Fact]
+    public async Task TranslateToKoreanAsync_GivesUpWithinBudget_WhenServerNeverResponds()
+    {
+        using var server = new TranslationMockServer { StallHandshake = true };
+        server.Start();
+        using var svc = new GeminiLiveTranslationService("test-key", server.WsEndpoint, totalBudgetMs: 1500);
+
+        var sw = Stopwatch.StartNew();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => svc.TranslateToKoreanAsync("hello", "en-US"));
+        sw.Stop();
+
+        // 예산이 없으면 setup 대기(8초)가 재시도까지 겹쳐 훨씬 오래 잡히고, 연결 단계가 물리면 영영 안 풀린다.
+        Assert.True(sw.ElapsedMilliseconds < 5000, $"took {sw.ElapsedMilliseconds}ms");
+        Assert.Equal(1, server.ConnectionCount);  // 예산 소진 후엔 재시도하지 않는다
     }
 
     [Fact]

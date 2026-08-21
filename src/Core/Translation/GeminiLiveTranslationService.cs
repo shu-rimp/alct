@@ -31,10 +31,13 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
 
     private const int ReceiveBufferSize = 32768;
     private const int TurnTimeoutMs = 8000;       // 한 턴 응답 대기 상한 — 막히면 예외로 끊어 자막 큐가 멈추지 않게
+    private const int ConnectTimeoutMs = 5000;    // 소켓 연결 상한 — ConnectAsync에는 자체 타임아웃이 없다
+    private const int TotalBudgetMs = 20000;      // 재시도까지 포함한 한 호출의 총 상한
     private const long RecycleTokenThreshold = 24000;  // 32k 컨텍스트 창을 넘기 전에 세션 재생성(누적 히스토리 차단)
 
     private readonly string _apiKey;
     private readonly Uri _endpoint;
+    private readonly int _totalBudgetMs;
     private readonly SemaphoreSlim _gate = new(1, 1);  // 소켓 접근 직렬화(동시 호출/배치 대비 자체 방어)
 
     private ClientWebSocket? _ws;
@@ -44,9 +47,11 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
     public GeminiLiveTranslationService(string apiKey) : this(apiKey, BidiEndpoint) { }
 
     // 테스트는 base URI를 로컬 mock(ws://localhost:...)으로 덮어쓴다 — REST 쪽 HttpClient 주입과 같은 패턴.
-    internal GeminiLiveTranslationService(string apiKey, string endpoint)
+    // totalBudgetMs도 테스트 전용 — 응답이 오지 않는 서버를 상대로 상한 동작을 짧은 시간에 검증한다.
+    internal GeminiLiveTranslationService(string apiKey, string endpoint, int totalBudgetMs = TotalBudgetMs)
     {
         _apiKey = apiKey;
+        _totalBudgetMs = totalBudgetMs;
         // Live(BidiGenerateContent)는 프로토콜상(wss) 키를 쿼리스트링으로만 받는다(헤더 인증 불가).
         // 따라서 _endpoint URL을 절대 Logger에 넘기거나 예외 메시지에 끼워 넣지 말 것.
         // (ConnectAsync 실패 예외는 host:port까지만 노출하고 쿼리는 빼므로 로그 유출 없음 검증 완료)
@@ -97,15 +102,21 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         await _gate.WaitAsync(ct);
         try
         {
+            // 재시도까지 묶는 총 상한. 개별 단계 타임아웃만으로는 (연결 + setup + turn) x 2회가 누적돼
+            // 한 호출이 수십 초 걸릴 수 있고, 음성 경로는 번역을 직렬 처리하므로 그동안 자막 큐 전체가 막힌다.
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(_totalBudgetMs);
             try
             {
-                return await SendTurnAsync(userContent, ct);
+                return await SendTurnAsync(userContent, budget.Token);
             }
-            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException && !ct.IsCancellationRequested)
+            // 예산이 끝났거나 호출부가 취소했으면 재시도하지 않는다(budget은 ct와 연결돼 둘 다 반영).
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException
+                                       && !budget.IsCancellationRequested)
             {
                 Logger.Warn("GeminiLive", ex);  // 첫 시도 실패 — 세션을 버리고 한 번 더
                 ResetSocket();
-                return await SendTurnAsync(userContent, ct);
+                return await SendTurnAsync(userContent, budget.Token);
             }
         }
         finally
@@ -177,7 +188,19 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
 
         ResetSocket();  // 끊김 / 토큰 임계 초과 / goAway 재생성 요청 → 새 세션
         var ws = new ClientWebSocket();
-        await ws.ConnectAsync(_endpoint, ct);
+        try
+        {
+            // ConnectAsync는 자체 타임아웃이 없다. 여기가 물리면 호출이 무기한 대기하고,
+            // _gate와 호출부의 번역 큐가 함께 잡힌 채 풀리지 않아 자막이 통째로 멈춘다.
+            using var connect = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            connect.CancelAfter(ConnectTimeoutMs);
+            await ws.ConnectAsync(_endpoint, connect.Token);
+        }
+        catch
+        {
+            ws.Dispose();  // _ws에 아직 담기 전이라 ResetSocket이 못 거둔다
+            throw;
+        }
 
         // 이 모델은 네이티브 오디오 전용 — 응답 모달리티가 AUDIO만 허용된다(TEXT 불가).
         // 텍스트 자막이 필요하므로 outputAudioTranscription을 켜서, 모델이 말한 한국어를 전사한 텍스트

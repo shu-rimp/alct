@@ -11,6 +11,7 @@ public sealed class CaptionMonitorService : IDisposable
     private const int POLL_MS = 50;            // Live Captions 텍스트를 가져오는 주기. 낮출수록 시각적 피드백이 빨라지지만 cpu 사용량이 증가함(미미한 수준이긴 함), 25미만은 의미 없음
     private const int DEBOUNCE_MS = 800;       // 이 시간동안 발화가 없으면 마지막 발화로 간주하고 번역을 보냄. 너무 낮추면 발화 중간 숨 고르기(~0.8초)에 조각이 발사되므로 여유있게. 너무 늘리면 번역이 느리다고 느껴짐.
     private const int MIN_COMMIT_LENGTH = 100;  // uncommitted가 이 가중 길이(CJK=2) 이상 쌓이면 강제 커밋 고려 - CJK ~50자, 라틴 ~100자
+    private const int SHORT_COMMIT_LENGTH = 20; // 완결 문장/타임아웃 flush의 최소 가중 길이 - CJK ~10자, 라틴 ~20자
     private const int PREFIX_STABLE_COUNT = 3;  // 앞부분이 이 횟수만큼 연속 안정이면 확정으로 간주
     private const int MAX_PARTIAL_MS = 6000;    // 이 시간 초과 시 무조건 flush
     private const int FIRE_DEDUP_MS = 150;      // 청크 커밋 직후 \n 완성 등으로 같은 줄이 즉시 재발사되는 기계적 중복만 차단
@@ -31,6 +32,9 @@ public sealed class CaptionMonitorService : IDisposable
 
     // --- 줄 처리 상태 ---
     private int _firedLineCount;
+    // 마지막으로 발송한 완성 줄의 "텍스트". Live Captions는 롤링 버퍼라 앞줄이 밀려나면 인덱스가 어긋난다.
+    // 특히 새 줄이 완성되는 poll에서 동시에 앞줄이 밀려나면 줄 수가 그대로여서 인덱스만으로는 새 줄을 통째로 놓친다.
+    private string _lastFiredCompletedLine = "";
     private string _lastPartialLine = "";
     private DateTime _lastPartialChangeTime = DateTime.MinValue;
     private bool _debounceFired;
@@ -65,7 +69,7 @@ public sealed class CaptionMonitorService : IDisposable
     public void Stop()
     {
         _cts?.Cancel();
-        _lastText = _lastPartialLine = _lastFiredLine = "";
+        _lastText = _lastPartialLine = _lastFiredLine = _lastFiredCompletedLine = "";
         _lastFiredTime = DateTime.MinValue;
         _firedLineCount = 0;
         _debounceFired = false;
@@ -139,18 +143,16 @@ public sealed class CaptionMonitorService : IDisposable
         // 바뀌어 타이밍 의존 버그가 가려지므로(하이젠버그) 잠깐만 켤 것.
         // Logger.Info("Caption", $"raw=[{text.Replace("\n", "\\n")}] committed=[{_committedText}] lastPartial=[{_lastPartialLine}] newPartial=[{partialLine}]");
 
-        // Live Captions가 초기화돼 줄 수가 줄었을 경우 - 현재 위치로 맞춤
-        if (completedCount < _firedLineCount)
-            _firedLineCount = completedCount;
-
-        bool hasNewLines = completedCount > _firedLineCount;
+        var start = FindResumeIndex(lines, completedCount);
+        bool hasNewLines = start < completedCount;
 
         // 새로 완성된 줄 즉시 발송
         // 첫 번째 줄은 이전 partial이었으므로 committed offset 이후 분만 발송
-        for (int i = _firedLineCount; i < completedCount; i++)
+        for (int i = start; i < completedCount; i++)
         {
             var line = lines[i].Trim();
-            if (i == _firedLineCount)
+            _lastFiredCompletedLine = line;   // 스트립 전 원문 기준 - 다음 poll에서 이 텍스트로 위치를 찾는다
+            if (i == start)
                 line = StripCommittedLine(line);
             TryFireLine(line);
         }
@@ -175,6 +177,22 @@ public sealed class CaptionMonitorService : IDisposable
             var pending = GetRemaining(partialLine).TrimStart();
             CaptionUpdating?.Invoke(pending);
         }
+    }
+
+    // 발송을 재개할 완성 줄 인덱스. 마지막으로 발송한 줄을 텍스트로 되찾아 그 다음부터 본다.
+    // 롤링으로 앞줄이 밀려나도 위치가 따라가므로, 줄 수가 그대로여서 새 줄을 놓치던 문제가 사라진다.
+    // 못 찾으면(STT가 그 줄을 재작성했거나 통째로 밀려남) 종전대로 인덱스 기준으로 폴백한다.
+    private int FindResumeIndex(string[] lines, int completedCount)
+    {
+        if (_lastFiredCompletedLine.Length > 0)
+        {
+            for (int i = completedCount - 1; i >= 0; i--)
+            {
+                if (lines[i].Trim() == _lastFiredCompletedLine)
+                    return i + 1;
+            }
+        }
+        return Math.Min(_firedLineCount, completedCount);
     }
 
     // 텍스트가 변화 없을 때: 마지막 발화 디바운스 fallback 체크
@@ -211,22 +229,39 @@ public sealed class CaptionMonitorService : IDisposable
         _stableCount = onlyGrew ? _stableCount + 1 : 0;
         _lastRemaining = remaining;
 
-        bool shouldCommit =
-            EffectiveLength(remaining) >= MIN_COMMIT_LENGTH &&
-            (_stableCount >= PREFIX_STABLE_COUNT ||
-             (DateTime.UtcNow - _partialStartTime).TotalMilliseconds >= MAX_PARTIAL_MS);
-
-        if (!shouldCommit) return;
+        bool timedOut = (DateTime.UtcNow - _partialStartTime).TotalMilliseconds >= MAX_PARTIAL_MS;
 
         // 끝 10자는 아직 흔들릴 수 있으니 제외하고 전체 remaining에서 마지막 안전 경계 탐색.
         // (탐색 범위를 MIN_COMMIT_LENGTH로 좁히면 앞부분에 경계가 없는 긴 무구두점 발화에서 영영 커밋을
         //  못 해 누적 폭탄이 되므로 좁히지 않는다. 청크 크기는 6초 타임아웃이 remaining을 묶어 자연 제한됨.)
-        var cut = FindLastBoundary(remaining, Math.Max(0, remaining.Length - 10));
-        if (cut <= 0) return;
+        var tail = Math.Max(0, remaining.Length - 10);
+        var cut = FindLastBoundary(remaining, tail);
+
+        // 경계가 하나도 없는 경우(띄어쓰기·구두점 없이 이어지는 CJK 발화)엔 타임아웃 후 흔들리는 꼬리만
+        // 남기고 강제로 끊는다. 안 그러면 \n이 뜰 때까지 pending에 무한정 쌓이고, 그 사이 줄이 롤링되면
+        // 쌓인 덩어리가 통째로 사라진다. 경계가 없다는 건 곧 띄어쓰기가 없다는 뜻이라 단어를 쪼갤 위험도 없다.
+        if (cut <= 0)
+        {
+            if (!timedOut || EffectiveLength(remaining) < MIN_COMMIT_LENGTH) return;
+            cut = tail;
+            if (cut <= 0) return;
+        }
+
+        bool sentenceCut = IsSentenceEnd(remaining[cut - 1]);
+        int chunkLength = EffectiveLength(remaining[..cut]);
+
+        // 커밋에 필요한 길이. 근거는 docs/caption_monitor_logic.md §4·§5-3
+        //  - 종결부호 컷: 이미 완결된 문장이라 remaining이 MIN_COMMIT_LENGTH를 채우길 기다리지 않는다
+        //  - 타임아웃: 길이가 안 차도 내보내 번역이 멈추는 구간을 MAX_PARTIAL_MS로 묶는다
+        bool longEnough = sentenceCut
+            ? chunkLength >= SHORT_COMMIT_LENGTH
+            : EffectiveLength(remaining) >= (timedOut ? SHORT_COMMIT_LENGTH : MIN_COMMIT_LENGTH);
+
+        if (!longEnough) return;
+        if (_stableCount < PREFIX_STABLE_COUNT && !timedOut) return;
 
         // 약한 경계(쉼표/공백) 컷은 너무 짧은 조각을 만들면 보류 - 문장 종결부호 컷은 항상 허용
-        if (!IsSentenceEnd(remaining[cut - 1]) &&
-            EffectiveLength(remaining[..cut]) < MIN_COMMIT_LENGTH / 2)
+        if (!sentenceCut && chunkLength < (timedOut ? SHORT_COMMIT_LENGTH : MIN_COMMIT_LENGTH / 2))
             return;
 
         var chunk = remaining[..cut].Trim();
@@ -291,6 +326,8 @@ public sealed class CaptionMonitorService : IDisposable
         _rebaselineOnNextPoll = false;
         var lines = text.Split('\n');
         _firedLineCount = lines.Length - 1;
+        // 기준선의 마지막 완성 줄을 발송 완료로 표시 - 여기서부터 롤링을 추적한다
+        _lastFiredCompletedLine = lines.Length >= 2 ? lines[^2].Trim() : "";
         _lastPartialLine = lines[^1].Trim();
         // 시작 시 심은 partial에 변경 시각을 찍어줌 - 안 찍으면 MinValue라 첫 Poll의 CheckDebounce가
         // DEBOUNCE_MS를 안 기다리고 즉시 발사해버림(앱 실행 직후 첫 발화 선두가 단독 발송(예: "Hello. Nice to meet you." -> "Hello."(전송) "Nice to meet you.")되던 버그)
@@ -433,4 +470,7 @@ public sealed class CaptionMonitorService : IDisposable
         _lastPartialChangeTime = DateTime.MinValue;
         CheckDebounce();
     }
+
+    // MAX_PARTIAL_MS 경과 상태로 만든다 - 다음 FeedForTest가 타임아웃 경로를 타게 한다.
+    internal void ForcePartialTimeoutForTest() => _partialStartTime = DateTime.MinValue;
 }

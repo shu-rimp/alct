@@ -24,6 +24,7 @@ public sealed class TranslationMockServer : IDisposable
     public bool FailFirstConnection { get; set; }   // 첫 연결의 첫 턴에서 소켓 강제 중단(드롭 → 재연결 검증)
     public bool RateLimitClose { get; set; }        // 첫 턴에서 RESOURCE_EXHAUSTED 사유로 종료
     public bool EmitGoAwayOnFirstTurn { get; set; } // 첫 연결 첫 턴에서 응답 직전 goAway(종료 예고) 프레임 동봉
+    public bool StallHandshake { get; set; }        // setup을 받고도 setupComplete를 보내지 않음(응답 정체 재현)
 
     public TranslationMockServer()
     {
@@ -72,6 +73,8 @@ public sealed class TranslationMockServer : IDisposable
         try
         {
             await ReceiveAsync(ws, ct);                                // setup
+            if (StallHandshake)
+                await Task.Delay(Timeout.Infinite, ct);                // 응답하지 않고 소켓만 붙잡음
             await SendAsync(ws, "{\"setupComplete\":{}}", ct);
 
             while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)

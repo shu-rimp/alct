@@ -99,4 +99,57 @@ public class CaptionMonitorServiceTests
         // 머리(60자)가 첫 쉼표 경계에서 끊겨 발송돼야 함 - 굶어서 누적되면 이 조각이 없음
         Assert.Contains(fired, f => f.StartsWith(head) && f.EndsWith("，"));
     }
+
+    // 정체(stall) 회귀 테스트 - 마침표에서 커밋된 직후 remaining이 리셋되는데, 커밋 게이트가
+    // MIN_COMMIT_LENGTH(가중 100)를 요구하면 쉼 없는 빠른 발화 구간에서 완결된 문장을 손에 쥐고도
+    // 길이가 다시 찰 때까지 번역이 통째로 멈추던 버그를 방지.
+    [Fact]
+    public void CompletedSentence_CommitsWithoutWaitingForMinLength()
+    {
+        var (svc, fired) = MakeService();
+
+        // 마침표로 끝난 짧은 문장(가중 22) 뒤로 발화가 쉼 없이 이어짐.
+        // \n도 없고 디바운스(멈춤)도 없으므로, 부분 커밋이 유일한 발송 경로다.
+        var sentence = "今日はいい天気ですね。";
+        for (int i = 1; i <= 12; i++)
+            svc.FeedForTest(sentence + new string('あ', i));
+
+        // remaining이 가중 100에 한참 못 미쳐도 완결 문장은 발송돼야 함
+        Assert.Contains(sentence, fired);
+    }
+
+    // 롤링 버퍼 회귀 테스트 - Live Captions는 앞줄을 버리는 롤링 버퍼라, 새 줄이 완성되는 poll에서
+    // 동시에 앞줄이 밀려나면 줄 수가 그대로다. 완성 줄을 인덱스로만 추적하면 그 발화를 통째로 놓친다.
+    [Fact]
+    public void RolledOffLine_StillFires_WhenLineCountUnchanged()
+    {
+        var (svc, fired) = MakeService();
+
+        svc.InitForTest("First line here.\nSecond line here.\npartial");
+
+        // 세 번째 줄이 완성되는 동시에 맨 앞줄이 밀려남 → 줄 수는 3으로 그대로
+        svc.FeedForTest("Second line here.\nThird line here.\nnext partial");
+
+        Assert.Contains("Third line here.", fired);
+    }
+
+    // 정체 회귀 테스트 - 띄어쓰기도 구두점도 없는 CJK 연속 발화는 FindLastBoundary가 자를 곳을 못 찾아
+    // \n이 뜰 때까지 pending에 무한정 쌓인다. 그 사이 줄이 롤링되면 쌓인 덩어리가 통째로 사라진다.
+    [Fact]
+    public void BoundarylessRun_ForceCommits_AfterTimeout()
+    {
+        var (svc, fired) = MakeService();
+
+        for (int i = 60; i <= 70; i++)
+            svc.FeedForTest(new string('가', i));
+
+        Assert.Empty(fired);  // 타임아웃 전에는 경계가 없어 커밋하지 않는다(기존 동작)
+
+        svc.ForcePartialTimeoutForTest();
+        svc.FeedForTest(new string('가', 71));
+
+        // 타임아웃 후엔 흔들리는 꼬리(끝 10자)만 남기고 강제로 끊어 보낸다
+        Assert.Single(fired);
+        Assert.Equal(new string('가', 61), fired[0]);
+    }
 }

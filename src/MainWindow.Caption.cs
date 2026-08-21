@@ -11,6 +11,10 @@ public partial class MainWindow
 {
     private const int CAPTION_CONTEXT_SIZE = 3; // 번역 컨텍스트로 보낼 직전 발화 수
 
+    // 한 발화의 번역 총 상한(순번 대기 + 실제 번역). 엔진이 물려도 자막 큐가 영구히 막히지 않게 한다.
+    // VoiceTranslationOverlay의 AUTO_HIDE_MAX_HOLD_MS보다 짧아야 대기열이 버려지기 전에 짝이 채워진다.
+    private const int VOICE_TRANSLATE_BUDGET_MS = 25000;
+
     private readonly CaptionMonitorService _captionMonitor = new();
     private readonly SemaphoreSlim _captionLock = new(1, 1);
     private readonly SemaphoreSlim _translateQueue = new(1, 1);
@@ -66,13 +70,21 @@ public partial class MainWindow
             // (계속 보내봐야 매번 실패해 에러 로그만 쌓이고, 번역 안 된 원문만 덮어씀)
             if (_translation.IsVoiceQuotaBlocked) return;
 
+            // ShowOriginal 이후엔 어떤 경로로 빠져나가든 ShowTranslation을 정확히 한 번 불러야 한다.
+            // 짝이 안 맞으면 오버레이가 번역을 기다리며 정체되고, 밀린 대기열이 통째로 버려진다.
             _voiceOverlay.ShowOriginal(text);
             var context = BuildCaptionContext(text);
-            await _translateQueue.WaitAsync();
+
+            using var budget = new CancellationTokenSource(VOICE_TRANSLATE_BUDGET_MS);
+            if (!await WaitTranslateTurnAsync(budget.Token))
+            {
+                _voiceOverlay.ShowTranslation(text);
+                return;
+            }
             try
             {
                 var sourceLang = Dispatcher.Invoke(() => _settings.SourceLang);
-                var translation = await _translation.VoiceService.TranslateToKoreanAsync(text, sourceLang, context);
+                var translation = await _translation.VoiceService.TranslateToKoreanAsync(text, sourceLang, context, budget.Token);
                 _voiceOverlay.ShowTranslation(translation);
             }
             catch (TranslationRateLimitException ex) when (ex.RetryAtUtc - DateTime.UtcNow <= TimeSpan.FromMinutes(10))
@@ -87,6 +99,12 @@ public partial class MainWindow
                 _voiceOverlay.ShowTranslation(FormatQuotaNotice(ex));
                 Logger.Info("CaptionTranslation", $"Voice translation blocked until {ex.RetryAtUtc:u} — reason: {ex.Message}");
             }
+            catch (OperationCanceledException)
+            {
+                // 예산 초과 — 실시간 자막에선 한참 늦게 도착할 번역보다 원문이 낫다
+                Logger.Info("CaptionTranslation", $"Voice translation exceeded {VOICE_TRANSLATE_BUDGET_MS}ms budget — showing original.");
+                _voiceOverlay.ShowTranslation(text);
+            }
             catch (Exception ex)
             {
                 Logger.Error("CaptionTranslation", ex);
@@ -95,6 +113,22 @@ public partial class MainWindow
             }
             finally { _translateQueue.Release(); }
         };
+    }
+
+    // 번역 순번 대기. 앞선 발화가 예산을 다 쓰도록 막혀 있으면 false를 반환해 호출부가 원문으로 짝을 맞춘다.
+    // 예산은 발사 순서대로 만료되므로(앞 발화가 먼저 시작 = 먼저 만료) 원문-번역 순서는 뒤집히지 않는다.
+    private async Task<bool> WaitTranslateTurnAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _translateQueue.WaitAsync(ct);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.Info("CaptionTranslation", "Timed out waiting for translation turn — showing original.");
+            return false;
+        }
     }
 
     // 한도 초과 안내 문구 — 음성/채팅/입력 번역이 공유. 재개 시각이 사실상 없는(영구 소진) 경우 사유만, 그 외엔 재개 시각 안내
