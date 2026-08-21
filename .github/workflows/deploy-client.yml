@@ -65,3 +65,4 @@ jobs:
         with:
           files: dist/ALCT.exe
           generate_release_notes: false
+          body_path: release-notes/${{ env.VERSION }}.txt

@@ -47,13 +47,18 @@ jobs:
           latest=$(git tag --list 'v*' --sort=-v:refname | head -n1 || true)
           version="${latest#v}"
           version="${version:-0.0.0}"
-          cat > _site/update/version.json <<EOF
-          {
-            "latest_version": "${version}",
-            "download_url": "https://github.com/shu-rimp/alct/releases/latest/download/ALCT.exe",
-            "release_notes": ""
-          }
-          EOF
+
+          # 릴리스 노트: release-notes/{version}.txt가 있으면 그대로 사용(줄바꿈 포함 가능하므로 jq로 이스케이프)
+          notes_file="release-notes/${version}.txt"
+          notes=""
+          [ -f "$notes_file" ] && notes=$(cat "$notes_file")
+
+          jq -n \
+            --arg version "$version" \
+            --arg url "https://github.com/shu-rimp/alct/releases/latest/download/ALCT.exe" \
+            --arg notes "$notes" \
+            '{latest_version: $version, download_url: $url, release_notes: $notes}' \
+            > _site/update/version.json
 
           touch _site/.nojekyll  # Jekyll 처리 비활성화(정적 파일 그대로 서빙)
 
