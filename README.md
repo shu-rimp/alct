@@ -11,6 +11,11 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6" alt="platform" />
   <img src="https://img.shields.io/badge/.NET-8-512BD4" alt="dotnet" />
   <img src="https://img.shields.io/badge/license-Apache_2.0-green" alt="license" />
+  <a href="https://github.com/shu-rimp/alct/releases"><img src="https://img.shields.io/github/downloads/shu-rimp/alct/total?label=%EC%B4%9D%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&color=blue" alt="총 다운로드" /></a>
+</p>
+
+<p align="center">
+  🎮 <b>Overwolf판 출시!</b> <a href="https://www.overwolf.com/app/shu-rimp-alct">Apex Legends 전용 ALCT를 Overwolf 스토어에서 받을 수 있습니다</a>
 </p>
 
 <p align="center">
