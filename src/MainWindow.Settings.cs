@@ -89,6 +89,8 @@ public partial class MainWindow
         _settings.ChangeCaptureHotkeyRequested += RebindCaptureHotkey;
         _settings.ChangeInputHotkeyRequested   += RebindInputHotkey;
 
+        _settings.ReplayOnboardingRequested += async () => await ReplayOnboardingAsync();
+
         _settings.OverlayPositionEditRequested += () => EnterEditMode();
         _settings.SetCaptureRegionRequested    += () => EnterCaptureRegionEditMode();
 

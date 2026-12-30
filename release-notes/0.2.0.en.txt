@@ -5,5 +5,6 @@ English, Japanese and Chinese support, plus voice translation with language auto
 - New: voice translation with language auto-detection (experimental). It recognizes English, Japanese, Korean and Chinese on its own, with no speech pack needed
 - Auto-detect is off by default and needs a Gemini API key. While it is on, all sound playing on this PC is sent to Google, so please read the notice before turning it on
 - Voice translation can now be used on Windows 10 through auto-detect. We have not been able to test it on a Windows 10 PC
+- New Help tab in Settings: watch the how-to videos or replay the first-time setup anytime
 - Chat lines already in your language are no longer translated
 - Fixed subtitles freezing for up to 20 seconds when translating voice with Gemini Live

@@ -29,6 +29,7 @@ public partial class SettingsWindow : Window
     public event Action? ChangeCaptureHotkeyRequested;
     public event Action? ChangeInputHotkeyRequested;
     public event Action? SetCaptureRegionRequested;
+    public event Action? ReplayOnboardingRequested;
     public event Action<bool>? CaptureRegionModeChanged; // true = 직접 지정
 
     private bool _allowClose;
@@ -67,6 +68,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);  // 작은 화면이나 높은 배율에서 넘치지 않게
+        InitGuide();
         Loaded += OnLoaded;
     }
 
@@ -102,6 +105,7 @@ public partial class SettingsWindow : Window
         LoadMonitors();
         SetMonitorIndex(selected);
         UpdateLanguageWarning();
+        ShowGuideTexts();
     }
 
     private void LoadMonitors()
@@ -237,8 +241,8 @@ public partial class SettingsWindow : Window
         else RadioCaptureAuto.IsChecked = true;
     }
 
-    public void SetCaptureHotkeyLabel(string text) => CaptureHotkeyLabel.Text = text;
-    public void SetInputHotkeyLabel(string text)   => InputHotkeyLabel.Text   = text;
+    public void SetCaptureHotkeyLabel(string text) { CaptureHotkeyLabel.Text = text; ShowGuideTexts(); }
+    public void SetInputHotkeyLabel(string text)   { InputHotkeyLabel.Text   = text; ShowGuideTexts(); }
 
     public void SetVoiceEngine(TranslationEngine engine) => VoiceEngineCombo.SelectedIndex = EngineToComboIndex(engine);
 
@@ -262,9 +266,11 @@ public partial class SettingsWindow : Window
         TabTranslationBtn.Style = (Style)Resources["TabButtonInactive"];
         TabHotkeyBtn.Style     = (Style)Resources["TabButtonInactive"];
         TabScreenBtn.Style     = (Style)Resources["TabButtonInactive"];
+        TabHelpBtn.Style       = (Style)Resources["TabButtonInactive"];
         PanelTranslation.Visibility = Visibility.Collapsed;
         PanelHotkey.Visibility      = Visibility.Collapsed;
         PanelScreen.Visibility      = Visibility.Collapsed;
+        PanelHelp.Visibility        = Visibility.Collapsed;
 
         switch (index)
         {
@@ -280,6 +286,10 @@ public partial class SettingsWindow : Window
                 TabScreenBtn.Style = (Style)Resources["TabButtonActive"];
                 PanelScreen.Visibility = Visibility.Visible;
                 break;
+            case 3:
+                TabHelpBtn.Style = (Style)Resources["TabButtonActive"];
+                PanelHelp.Visibility = Visibility.Visible;
+                break;
         }
 
     }
@@ -287,6 +297,7 @@ public partial class SettingsWindow : Window
     private void OnTabTranslation(object sender, RoutedEventArgs e) => SetActiveTab(0);
     private void OnTabHotkey(object sender, RoutedEventArgs e)      => SetActiveTab(1);
     private void OnTabScreen(object sender, RoutedEventArgs e)      => SetActiveTab(2);
+    private void OnTabHelp(object sender, RoutedEventArgs e)        => SetActiveTab(3);
 
     // ── 이벤트 핸들러 ──
 

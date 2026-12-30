@@ -84,6 +84,19 @@
     <sys:String x:Key="Settings.TabTranslation" xml:space="preserve">翻译</sys:String>
     <sys:String x:Key="Settings.TabHotkey" xml:space="preserve">快捷键</sys:String>
     <sys:String x:Key="Settings.TabScreen" xml:space="preserve">显示</sys:String>
+    <sys:String x:Key="Settings.TabHelp" xml:space="preserve">帮助</sys:String>
+    <sys:String x:Key="Help.HowTo" xml:space="preserve">使用方法</sys:String>
+    <sys:String x:Key="Help.GuideText" xml:space="preserve">短按快捷键翻译已保存的区域，长按则只翻译拖动选中的部分。按 ESC 关闭。</sys:String>
+    <sys:String x:Key="Help.GuideInput" xml:space="preserve">输入消息并复制，然后按快捷键。用 Ctrl+V 粘贴译文。</sys:String>
+    <sys:String x:Key="Help.GuideVoice" xml:space="preserve">开启语音翻译后，听到说话时会自动显示字幕。可在“显示”标签页的“编辑悬浮窗”中调整位置。</sys:String>
+    <sys:String x:Key="Help.GuidePackTitle" xml:space="preserve">⚙️ 安装语音包</sys:String>
+    <sys:String x:Key="Help.GuidePack" xml:space="preserve">在实时字幕窗口的设置 [⚙️] → 更改语言中选择语音包。使用自动识别语言时无需安装。</sys:String>
+    <sys:String x:Key="Help.VideoError" xml:space="preserve">无法加载视频，请检查网络连接。</sys:String>
+    <sys:String x:Key="Help.Prev" xml:space="preserve">上一个</sys:String>
+    <sys:String x:Key="Help.Next" xml:space="preserve">下一个</sys:String>
+    <sys:String x:Key="Help.Replay" xml:space="preserve">重新查看初始设置</sys:String>
+    <sys:String x:Key="Help.ReplayDesc" xml:space="preserve">可以从头查看功能介绍和语音翻译设置。</sys:String>
+    <sys:String x:Key="Help.ReplayButton" xml:space="preserve">重新查看</sys:String>
     <sys:String x:Key="Settings.Langs" xml:space="preserve">翻译语言</sys:String>
     <sys:String x:Key="Settings.LangsGuide" xml:space="preserve">语音和文本会从对方的语言翻译成我的语言，输入内容会从我的语言翻译成对方的语言。</sys:String>
     <sys:String x:Key="Settings.SameLangWarning" xml:space="preserve">⚠️ 两种语言相同，没有需要翻译的内容。</sys:String>

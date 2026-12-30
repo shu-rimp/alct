@@ -110,7 +110,7 @@
             <Button Grid.RowSpan="2"
                     HorizontalAlignment="Right" VerticalAlignment="Top"
                     Width="28" Height="28" Margin="0,10,10,0"
-                    ToolTip="{DynamicResource Onboarding.Quit}"
+                    x:Name="CloseBtn" ToolTip="{DynamicResource Onboarding.Quit}"
                     Click="OnCloseApp">
                 <Button.Style>
                     <Style TargetType="Button">

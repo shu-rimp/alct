@@ -84,6 +84,19 @@
     <sys:String x:Key="Settings.TabTranslation" xml:space="preserve">번역</sys:String>
     <sys:String x:Key="Settings.TabHotkey" xml:space="preserve">단축키</sys:String>
     <sys:String x:Key="Settings.TabScreen" xml:space="preserve">화면</sys:String>
+    <sys:String x:Key="Settings.TabHelp" xml:space="preserve">도움말</sys:String>
+    <sys:String x:Key="Help.HowTo" xml:space="preserve">사용 방법</sys:String>
+    <sys:String x:Key="Help.GuideText" xml:space="preserve">단축키를 짧게 누르면 저장된 영역을, 길게 누르면 드래그한 곳만 번역해요. ESC로 닫아요.</sys:String>
+    <sys:String x:Key="Help.GuideInput" xml:space="preserve">메시지를 쓰고 복사한 뒤 단축키를 눌러요. 번역문을 Ctrl+V로 붙여넣어요.</sys:String>
+    <sys:String x:Key="Help.GuideVoice" xml:space="preserve">음성 번역을 켜 두면 말이 들릴 때 자막이 나와요. 자막 위치는 화면 탭의 오버레이 편집에서 바꿔요.</sys:String>
+    <sys:String x:Key="Help.GuidePackTitle" xml:space="preserve">⚙️ 언어팩 설치</sys:String>
+    <sys:String x:Key="Help.GuidePack" xml:space="preserve">라이브 캡션 창의 설정[⚙️] → 언어 변경에서 언어팩을 골라요. 언어 자동 감지를 쓰면 필요 없어요.</sys:String>
+    <sys:String x:Key="Help.VideoError" xml:space="preserve">영상을 불러오지 못했어요. 인터넷 연결을 확인해주세요.</sys:String>
+    <sys:String x:Key="Help.Prev" xml:space="preserve">이전</sys:String>
+    <sys:String x:Key="Help.Next" xml:space="preserve">다음</sys:String>
+    <sys:String x:Key="Help.Replay" xml:space="preserve">처음 설정 다시 보기</sys:String>
+    <sys:String x:Key="Help.ReplayDesc" xml:space="preserve">기능 소개와 음성 번역 설정을 처음부터 다시 볼 수 있어요.</sys:String>
+    <sys:String x:Key="Help.ReplayButton" xml:space="preserve">다시 보기</sys:String>
     <sys:String x:Key="Settings.Langs" xml:space="preserve">번역 언어</sys:String>
     <sys:String x:Key="Settings.LangsGuide" xml:space="preserve">음성·텍스트는 상대 언어에서 내 언어로, 입력은 내 언어에서 상대 언어로 번역해요.</sys:String>
     <sys:String x:Key="Settings.SameLangWarning" xml:space="preserve">⚠️ 두 언어가 같아서 번역할 내용이 없어요.</sys:String>

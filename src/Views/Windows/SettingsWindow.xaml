@@ -11,8 +11,8 @@
         ShowInTaskbar="True"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Width="400" Height="640"
-        MinWidth="400" MinHeight="460" MaxHeight="860">
+        Width="440" Height="860"
+        MinWidth="400" MinHeight="460" MaxHeight="1000">
 
     <Window.Resources>
 
@@ -331,7 +331,7 @@
                 </Button>
             </Grid>
 
-            <!-- ── 탭 바 (3개) ── -->
+            <!-- ── 탭 바 (4개) ── -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="18,12,18,0">
                 <Button x:Name="TabTranslationBtn" Content="{DynamicResource Settings.TabTranslation}"
                         Style="{StaticResource TabButtonActive}"
@@ -342,6 +342,9 @@
                 <Button x:Name="TabScreenBtn" Content="{DynamicResource Settings.TabScreen}"
                         Style="{StaticResource TabButtonInactive}"
                         Margin="4,0,0,0" Click="OnTabScreen"/>
+                <Button x:Name="TabHelpBtn" Content="{DynamicResource Settings.TabHelp}"
+                        Style="{StaticResource TabButtonInactive}"
+                        Margin="4,0,0,0" Click="OnTabHelp"/>
             </StackPanel>
 
             <!-- ── 콘텐츠 ── -->
@@ -832,6 +835,72 @@
                                             Click="OnOverlayEditRequested"/>
                                 </Grid>
                             </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+
+                    <!-- ══════════ 탭4: 도움말 ══════════ -->
+                    <StackPanel x:Name="PanelHelp" Visibility="Collapsed" IsVisibleChanged="OnHelpVisibleChanged">
+
+                        <TextBlock Text="{DynamicResource Help.HowTo}"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   Margin="0,0,0,10"/>
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12" MinHeight="28">
+                                    <TextBlock x:Name="GuideTitle" Style="{StaticResource CardTitle}" Margin="0"
+                                               VerticalAlignment="Center"/>
+                                    <Border x:Name="GuideHotkeyBadge" Style="{StaticResource HotkeyBadge}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock x:Name="GuideHotkey" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    </Border>
+                                </Grid>
+                                <Border Background="{StaticResource InputBgBrush}" CornerRadius="8" Height="200" ClipToBounds="True">
+                                    <Grid>
+                                        <TextBlock x:Name="GuideVideoError" Visibility="Collapsed"
+                                                   Text="{DynamicResource Help.VideoError}"
+                                                   Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="20,0"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <MediaElement x:Name="GuideMedia" LoadedBehavior="Manual" UnloadedBehavior="Stop"
+                                                      Stretch="Uniform" Volume="0"
+                                                      MediaEnded="OnGuideMediaEnded" MediaFailed="OnGuideMediaFailed"/>
+                                    </Grid>
+                                </Border>
+                                <!-- 장을 넘겨도 아래 버튼이 움직이지 않도록 가장 긴 설명만큼 자리를 잡는다 -->
+                                <TextBlock x:Name="GuideText" Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="12" TextWrapping="Wrap" MinHeight="50" Margin="0,12,0,8"/>
+                                <Grid>
+                                    <Button Content="‹" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                                            MinWidth="40" ToolTip="{DynamicResource Help.Prev}" Click="OnGuidePrev"/>
+                                    <StackPanel x:Name="GuideDots" Orientation="Horizontal"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Button Content="›" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+                                            MinWidth="40" ToolTip="{DynamicResource Help.Next}" Click="OnGuideNext"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCard}" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{DynamicResource Help.Replay}"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{DynamicResource Help.ReplayDesc}"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="{DynamicResource Help.ReplayButton}"
+                                        VerticalAlignment="Center" Style="{StaticResource TabButtonActive}"
+                                        Click="OnReplayOnboarding"/>
+                            </Grid>
                         </Border>
 
                     </StackPanel>

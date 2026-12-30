@@ -84,6 +84,19 @@
     <sys:String x:Key="Settings.TabTranslation" xml:space="preserve">Translation</sys:String>
     <sys:String x:Key="Settings.TabHotkey" xml:space="preserve">Hotkeys</sys:String>
     <sys:String x:Key="Settings.TabScreen" xml:space="preserve">Display</sys:String>
+    <sys:String x:Key="Settings.TabHelp" xml:space="preserve">Help</sys:String>
+    <sys:String x:Key="Help.HowTo" xml:space="preserve">How to use</sys:String>
+    <sys:String x:Key="Help.GuideText" xml:space="preserve">Tap the hotkey to translate the saved area, or hold it to drag over just the part you want. Press ESC to close.</sys:String>
+    <sys:String x:Key="Help.GuideInput" xml:space="preserve">Type and copy your message, then press the hotkey. Paste the translation with Ctrl+V.</sys:String>
+    <sys:String x:Key="Help.GuideVoice" xml:space="preserve">Leave voice translation on and subtitles appear when someone speaks. Move them with Edit overlays in the Display tab.</sys:String>
+    <sys:String x:Key="Help.GuidePackTitle" xml:space="preserve">⚙️ Speech pack</sys:String>
+    <sys:String x:Key="Help.GuidePack" xml:space="preserve">In the Live Captions window, open Settings [⚙️] → Change language and pick a pack. Not needed with auto-detect.</sys:String>
+    <sys:String x:Key="Help.VideoError" xml:space="preserve">Could not load the video. Please check your internet connection.</sys:String>
+    <sys:String x:Key="Help.Prev" xml:space="preserve">Previous</sys:String>
+    <sys:String x:Key="Help.Next" xml:space="preserve">Next</sys:String>
+    <sys:String x:Key="Help.Replay" xml:space="preserve">Replay first-time setup</sys:String>
+    <sys:String x:Key="Help.ReplayDesc" xml:space="preserve">Go through the feature tour and voice setup again.</sys:String>
+    <sys:String x:Key="Help.ReplayButton" xml:space="preserve">Replay</sys:String>
     <sys:String x:Key="Settings.Langs" xml:space="preserve">Languages</sys:String>
     <sys:String x:Key="Settings.LangsGuide" xml:space="preserve">Voice and text are translated from their language into yours. Input is translated from your language into theirs.</sys:String>
     <sys:String x:Key="Settings.SameLangWarning" xml:space="preserve">⚠️ Both languages are the same, so there is nothing to translate.</sys:String>

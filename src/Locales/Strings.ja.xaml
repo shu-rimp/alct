@@ -84,6 +84,19 @@
     <sys:String x:Key="Settings.TabTranslation" xml:space="preserve">翻訳</sys:String>
     <sys:String x:Key="Settings.TabHotkey" xml:space="preserve">ホットキー</sys:String>
     <sys:String x:Key="Settings.TabScreen" xml:space="preserve">表示</sys:String>
+    <sys:String x:Key="Settings.TabHelp" xml:space="preserve">ヘルプ</sys:String>
+    <sys:String x:Key="Help.HowTo" xml:space="preserve">使い方</sys:String>
+    <sys:String x:Key="Help.GuideText" xml:space="preserve">ホットキーを短く押すと保存した範囲を、長押しするとドラッグした範囲だけを翻訳します。ESC で閉じます。</sys:String>
+    <sys:String x:Key="Help.GuideInput" xml:space="preserve">メッセージを書いてコピーし、ホットキーを押します。翻訳を Ctrl+V で貼り付けます。</sys:String>
+    <sys:String x:Key="Help.GuideVoice" xml:space="preserve">音声翻訳をオンにしておくと、声が聞こえたときに字幕が出ます。位置は表示タブの「オーバーレイの編集」で変更できます。</sys:String>
+    <sys:String x:Key="Help.GuidePackTitle" xml:space="preserve">⚙️ 音声パック</sys:String>
+    <sys:String x:Key="Help.GuidePack" xml:space="preserve">ライブ キャプションの設定 [⚙️] → 言語の変更で音声パックを選びます。言語の自動検出を使う場合は不要です。</sys:String>
+    <sys:String x:Key="Help.VideoError" xml:space="preserve">動画を読み込めませんでした。インターネット接続を確認してください。</sys:String>
+    <sys:String x:Key="Help.Prev" xml:space="preserve">前へ</sys:String>
+    <sys:String x:Key="Help.Next" xml:space="preserve">次へ</sys:String>
+    <sys:String x:Key="Help.Replay" xml:space="preserve">初期設定をもう一度見る</sys:String>
+    <sys:String x:Key="Help.ReplayDesc" xml:space="preserve">機能紹介と音声翻訳の設定を最初から見られます。</sys:String>
+    <sys:String x:Key="Help.ReplayButton" xml:space="preserve">もう一度見る</sys:String>
     <sys:String x:Key="Settings.Langs" xml:space="preserve">翻訳する言語</sys:String>
     <sys:String x:Key="Settings.LangsGuide" xml:space="preserve">音声とテキストは相手の言語から自分の言語に、入力は自分の言語から相手の言語に翻訳します。</sys:String>
     <sys:String x:Key="Settings.SameLangWarning" xml:space="preserve">⚠️ 2 つの言語が同じなので、翻訳する内容がありません。</sys:String>

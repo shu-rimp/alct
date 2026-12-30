@@ -50,7 +50,7 @@ Recorded over 60 minutes of continuous speech, triggering text translation every
 > *CPU/memory figures may vary depending on the measuring PC's specifications.
 </details><br/>
 
-**2. Easy** — So as not to interrupt your existing workflow, tedious steps and UI are kept to a minimum, with a range of customization options for convenience. A guided onboarding on first launch helps you learn how to use it naturally.
+**2. Easy** — So as not to interrupt your existing workflow, tedious steps and UI are kept to a minimum, with a range of customization options for convenience. A guided onboarding on first launch helps you learn how to use it naturally, and the `Help` tab in Settings lets you rewatch the how-to videos or replay the onboarding anytime.
 
 <details>
 <summary>Example screens (expand)</summary>

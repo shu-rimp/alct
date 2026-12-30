@@ -26,6 +26,8 @@ public partial class OnboardingWindow : Window
 
     private readonly bool _voiceSupported;
     private readonly bool _installOnly;
+    private readonly bool _replay;       // 도움말에서 다시 열었다 — 도중에 닫아도 앱은 계속 켜져 있다
+    private bool _autoDetectOn;          // 이미 자동 감지를 쓰고 있으면 동의를 다시 묻지 않는다
     private readonly uint _captureMods;
     private readonly uint _captureVKey;
     private readonly uint _inputMods;
@@ -42,10 +44,12 @@ public partial class OnboardingWindow : Window
     public event Action<string>? UiLanguageSelected;
     public event Action<string>? SourceLangSelected;
     public event Action? AutoDetectAgreed;
+    public event Action? ManualVoiceSelected;
     public event Action? OnboardingCompleted;
 
-    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang, string userLang)
+    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang, string userLang, bool replay = false)
     {
+        _replay = replay;
         _voiceSupported = WindowsApiHelper.IsLiveCaptionSupported();
         _installOnly    = false;
         InitializeComponent();
@@ -63,6 +67,7 @@ public partial class OnboardingWindow : Window
             VoiceSourceManual.Opacity = 0.5;
             VoiceSourceAuto.IsChecked = true;
         }
+        if (_replay) CloseBtn.ToolTip = null;
         Loaded += OnWindowLoaded;
     }
 
@@ -79,6 +84,12 @@ public partial class OnboardingWindow : Window
     }
 
     public static OnboardingWindow ForLanguagePackInstall(string sourceLang) => new(sourceLang);
+
+    public void SetAutoDetect(bool on)
+    {
+        _autoDetectOn = on;
+        if (on) VoiceSourceAuto.IsChecked = true;
+    }
 
     // 이미 저장된 키 — 키 입력 창에 그대로 보여주고, 있으면 다시 묻지 않는다
     public void SetApiKeys(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
@@ -225,13 +236,13 @@ public partial class OnboardingWindow : Window
 
         // 자동 감지는 PC 소리를 구글로 보내므로 동의와 키가 모두 있어야 켜진다. 하나라도 없으면 이 화면에 남는다.
         bool needsKey = string.IsNullOrWhiteSpace(_geminiKey);
-        if (new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true) return;
+        if (!_autoDetectOn && new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true) return;
         if (needsKey) ShowApiConfig(TranslationEngine.Gemini);
         bool hasKey = !string.IsNullOrWhiteSpace(_geminiKey);
         VoiceKeyWarning.Visibility = hasKey ? Visibility.Collapsed : Visibility.Visible;
         if (!hasKey) return;
 
-        AutoDetectAgreed?.Invoke();
+        if (!_autoDetectOn) AutoDetectAgreed?.Invoke();
         GoToStep(STEP_DONE);
     }
 
@@ -312,7 +323,11 @@ public partial class OnboardingWindow : Window
         GoToStep(STEP_VOICE);
     }
 
-    private void OnVoiceSetupNext(object sender, RoutedEventArgs e) => GoToStep(STEP_DONE);
+    private void OnVoiceSetupNext(object sender, RoutedEventArgs e)
+    {
+        if (!_installOnly) ManualVoiceSelected?.Invoke();
+        GoToStep(STEP_DONE);
+    }
 
     // ── Step 4: Done ──
 
@@ -384,13 +399,13 @@ public partial class OnboardingWindow : Window
 
     private void OnCloseApp(object sender, RoutedEventArgs e)
     {
-        if (_installOnly) { DialogResult = false; Close(); }
+        if (_installOnly || _replay) { DialogResult = false; Close(); }
         else Application.Current.Shutdown();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (!_installOnly && DialogResult != true)
+        if (!_installOnly && !_replay && DialogResult != true)
             Application.Current.Shutdown();
         base.OnClosing(e);
     }
