@@ -2,13 +2,15 @@ name: Deploy metadata to GitHub Pages
 
 # 용어집(glossary)·버전 정보(version.json)를 정적 호스팅으로 서빙한다.
 # - main 푸시: 용어집 갱신
-# - 태그(v*) 푸시: 새 버전 반영
+# - Client CI/CD 완료: 새 버전 반영. 태그 푸시에 바로 반응하면 exe가 올라오기 몇 분 전에 업데이트를 알리게 된다.
 # 한 워크플로가 두 트리거 모두에 반응하고, 매 실행마다 두 파일을 함께 배포한다.
 # (Pages 배포는 사이트 전체를 교체하므로, 파일별 독립 배포는 서로 덮어써 위험하다.)
 on:
   push:
     branches: [main]
-    tags: ['v*']
+  workflow_run:
+    workflows: ['Client CI/CD']
+    types: [completed]
   workflow_dispatch:
 
 env:
@@ -25,6 +27,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -32,10 +35,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # 최신 태그 조회용
+          ref: main
 
       - name: Build site (glossary + version.json)
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p _site/update
@@ -43,10 +48,10 @@ jobs:
           # 용어집: 클라이언트가 내장본으로도 쓰는 단일 소스를 그대로 서빙
           cp src/assets/glossary_data.json _site/glossary.json
 
-          # 버전 정보: 최신 v* 태그 기준, 다운로드는 latest 릴리스 퍼머링크로 고정
-          latest=$(git tag --list 'v*' --sort=-v:refname | head -n1 || true)
+          # 버전 정보: 공개된 최신 릴리스 기준(태그만 있고 exe가 아직 없는 버전은 알리지 않는다). 다운로드는 latest 릴리스 퍼머링크로 고정
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           version="${latest#v}"
-          version="${version:-0.0.0}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected release tag: '$latest'"; exit 1; }
 
           # 릴리스 노트: release-notes/{version}.txt가 있으면 그대로 사용(줄바꿈 포함 가능하므로 jq로 이스케이프)
           notes_file="release-notes/${version}.txt"
@@ -71,11 +76,50 @@ jobs:
             '{latest_version: $version, download_url: $url, release_notes: $notes, release_notes_i18n: $notes_i18n}' \
             > _site/update/version.json
 
+          cat _site/update/version.json
+          echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" > _site/update/build.txt  # 아래에서 배포가 실제로 반영됐는지 확인하는 표식
           touch _site/.nojekyll  # Jekyll 처리 비활성화(정적 파일 그대로 서빙)
 
-      - uses: actions/upload-pages-artifact@v3
+      - id: artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
+      # actions/deploy-pages는 커밋 SHA를 배포 버전으로 쓴다. 릴리스 때는 main 푸시와 같은 커밋을 두 번 배포하게 되는데,
+      # 두 번째는 성공으로 끝나면서 내용은 바뀌지 않아 v0.1.1 업데이트 알림이 나가지 않았다. 그래서 실행마다 다른 버전으로 직접 배포한다.
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact_id }}
+        with:
+          script: |
+            const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              ...context.repo,
+              artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: `${context.sha}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,
+              oidc_token: await core.getIDToken(),
+            });
+            core.setOutput('page_url', deployment.page_url);
+            const id = deployment.id ?? deployment.status_url.split('/').pop();
+            for (let i = 0; i < 60; i++) {
+              await new Promise(resolve => setTimeout(resolve, 5000));
+              const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { ...context.repo, id });
+              core.info(`status: ${data.status}`);
+              if (data.status === 'succeed') return;
+              if (/failed|cancelled|lost|error$/.test(data.status ?? '')) core.warning(`Deployment reported ${data.status}`);
+            }
+            core.setFailed('Pages deployment did not finish in 5 minutes');
+
+      - name: Verify the live site was updated
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          expected="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for i in $(seq 1 24); do
+            live=$(curl -fsSL "${PAGE_URL%/}/update/build.txt?run=$expected-$i" || true)
+            [ "$live" = "$expected" ] && { echo "Live: $live"; exit 0; }
+            sleep 5
+          done
+          echo "::error::The site still serves build '$live', expected '$expected'. Update notifications will not go out."
+          exit 1
