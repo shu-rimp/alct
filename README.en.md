@@ -26,7 +26,7 @@
 
 ## Overview
 
-ALCT reads the text (or speech) on your screen and shows a translation as a transparent overlay.
+ALCT reads the text on your screen, listens to speech playing on your PC, and shows a translation as a transparent overlay.
 
 **1. Lightweight** — Translation is handled by external translation-service APIs, and text OCR is designed to run lightly on-device only at the moment you press the hotkey, keeping load to a minimum.
 
@@ -46,6 +46,7 @@ Recorded over 60 minutes of continuous speech, triggering text translation every
 
 > The figures above were measured with every feature enabled; in typical use they are lower.<br/>
 > The mid-graph memory drop on the 'voice mode ON' chart is normal behavior that appears when Live Captions reclaims its own memory. It shows that memory stays within a stable range with no leak even over long sessions.<br/>
+> Auto-detect was not measured.<br/>
 > *CPU/memory figures may vary depending on the measuring PC's specifications.
 </details><br/>
 
@@ -60,8 +61,8 @@ A user-flow–based onboarding, plus an intuitive UI for translation language/en
 
 <table>
 <tr>
-<td align="center"><img src="src/assets/settings-1.png" alt="Translation settings" width="330" /></td>
-<td align="center"><img src="src/assets/settings-2.png" alt="Display settings" width="330" /></td>
+<td align="center"><img src="src/assets/settings-1-en.png" alt="Translation settings" width="330" /></td>
+<td align="center"><img src="src/assets/settings-2-en.png" alt="Display settings" width="330" /></td>
 </tr>
 </table>
 
@@ -85,16 +86,24 @@ A translation output example of the default engine (MyMemory) and Gemini. The ga
 
 ## Features
 
-ALCT provides three features.
+ALCT provides three features. Choose their language and your language in the `Translation` tab of Settings.
 
 ### 🎙️ Voice translation
 
 Enable the `Live voice translation` toggle and it automatically generates subtitles in your language whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
 
-There are two ways to recognize speech.
+There are two ways to recognize speech. You pick one during onboarding and can switch anytime in Settings.
 
-- **Choose a language (default)** — recognizes one language at a time on your PC with **Windows 11 Live Captions**. Requires **Windows 11 22H2 or later** and a speech pack.
-- **Auto-detect languages (experimental)** — recognizes English, Japanese, Korean and Chinese on its own. Requires a Gemini API key; no speech pack needed.
+| | Choose a language (default) | Auto-detect languages (experimental) |
+|---|---|---|
+| Languages recognized | The one you choose | English, Japanese, Korean and Chinese, told apart automatically |
+| Where speech becomes text | On your PC (Windows Live Captions) | Google Gemini |
+| Windows | Windows 11 22H2 or later | Windows 10 · 11 ※ |
+| Speech pack | Required | Not needed |
+| API key | Optional | Gemini API key required |
+| Translation engine | Your choice | Gemini Live (fixed) |
+
+※ Not yet tested on a Windows 10 PC.
 
 > ⚠️ With auto-detect, **all sound playing on this PC** is sent to Google Gemini with your own API key while voice translation is on. See the [Privacy Policy](PRIVACY.md#4-voice-translation) for details.
 
@@ -107,11 +116,13 @@ Press the hotkey to capture the text region, and the translation is shown as an 
 - **Short press** — translates the saved (or automatic) region.
 - **Long press** — drag to pick the region to translate. (one-time)
 
+Lines already in your language are not translated.
+
 <img src="https://github.com/user-attachments/assets/614161be-6748-4396-8c8e-cfb48583763d" alt="text translation demo" width="640" />
 
 ### ⌨️ Input translation `default: Ctrl+G`
 
-Copy the text you've typed, then press the hotkey and ALCT translates it into the target language and places it on your clipboard. Paste it with `Ctrl+V`.
+Copy the text you've typed, then press the hotkey and ALCT translates it into their language and places it on your clipboard. Paste it with `Ctrl+V`.
 
 > Translation runs only when you press the hotkey, so it doesn't affect your normal copy/paste.
 
@@ -139,7 +150,8 @@ Input:  clipboard (your language) → translation API → clipboard (translated)
 ```
 
 - **OCR** is processed on-device, so the screen image is never transmitted externally.
-- **Translation** uses **your own API key** and is sent directly from the client to the translation service API: MyMemory (default, no key needed), DeepL, Gemini.
+- **Speech** stays on your device with the default method. PC sound is sent to Google Gemini only when you turn on auto-detect.
+- **Translation** is sent directly from the client to the translation service API: MyMemory (default, no key needed), or DeepL and Gemini with **your own API key**.
 - For full details on data handling and privacy, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
 
 ---
@@ -181,7 +193,7 @@ Bug reports, feature ideas, and glossary/code contributions are all welcome — 
 
 ALCT is a non-commercial, open-source personal project provided **"as is"** without any warranty. By installing and using it you are deemed to agree to the terms below.
 
-If you plan to use ALCT in a online gaming context, please review the anti-cheat section below.
+If you plan to use ALCT in an online gaming context, please review the anti-cheat section below.
 
 ### Anti-cheat & game terms of service
 
@@ -200,6 +212,6 @@ That said, this design does **not** guarantee immunity from a particular game's 
 
 ### Data · Disclaimer · Trademarks
 
-- **Data** — No user data is stored. Translation is handled by each translation service using your own API key, and the developer is not part of that path. For details, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
+- **Data** — No user data is stored. Translation (and speech recognition, if you turn on auto-detect) is handled by each external service, and the developer is not part of that path. For details, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
 - **Disclaimer** — The developer shall not be liable for any damages arising from the use of, or inability to use, this software.
 - **Trademarks** — ALCT is an unofficial third-party tool and is not affiliated with, sponsored by, or endorsed by Electronic Arts or Respawn. "Apex Legends" and all related trademarks, along with the in-game footage and images used in this README and the onboarding videos, are the property of their respective owners.

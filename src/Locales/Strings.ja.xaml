@@ -228,8 +228,8 @@
     <sys:String x:Key="Onboarding.InputStep3" xml:space="preserve">Ctrl+V で貼り付けます。</sys:String>
     <sys:String x:Key="Onboarding.InputTip" xml:space="preserve">ヒント: 翻訳はホットキーを押したときだけ実行されます。普段のコピーと貼り付けには影響しません。</sys:String>
     <sys:String x:Key="Onboarding.VoiceDesc" xml:space="preserve">音声をリアルタイムで翻訳します。声を検出すると、自動で字幕が出ます。</sys:String>
-    <sys:String x:Key="Onboarding.VoiceNeedsPack" xml:space="preserve">使うには Windows 11 のライブ キャプションの音声パックが必要です。今すぐ設定しますか？</sys:String>
-    <sys:String x:Key="Onboarding.SetUp" xml:space="preserve">設定する</sys:String>
+    <sys:String x:Key="Onboarding.VoicePick" xml:space="preserve">声の聞き取り方を選んでください。あとから設定で変更できます。</sys:String>
+    <sys:String x:Key="Onboarding.AutoDesc" xml:space="preserve">英語・日本語・韓国語・中国語を自動で判別します。Gemini API キーが必要です。音声翻訳がオンの間、この PC で鳴るすべての音が Google に送信されます。</sys:String>
     <sys:String x:Key="Onboarding.PackTitle" xml:space="preserve">音声翻訳の準備</sys:String>
     <sys:String x:Key="Onboarding.PackPick" xml:space="preserve">相手が話す言語を選び、下の動画のとおりに音声パックをインストールしてください。1～3 分ほどかかります。</sys:String>
     <sys:String x:Key="Onboarding.PackInstall" xml:space="preserve">下の動画のとおりに、Windows のライブ キャプションの音声パックをインストールしてください。1～3 分ほどかかります。</sys:String>

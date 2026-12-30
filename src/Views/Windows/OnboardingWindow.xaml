@@ -323,7 +323,7 @@
 
                 <Border Background="{StaticResource CardBgBrush}"
                         CornerRadius="{StaticResource CardRadius}"
-                        Margin="0,0,0,14" Height="190"
+                        Margin="0,0,0,12" Height="140"
                         ClipToBounds="True">
                     <MediaElement x:Name="VoiceDemoMedia"
                                   LoadedBehavior="Manual" UnloadedBehavior="Stop"
@@ -331,22 +331,55 @@
                                   MediaEnded="OnVoiceMediaEnded"/>
                 </Border>
 
+                <!-- 말을 알아듣는 방식 -->
                 <Border Background="{StaticResource CardBgBrush}"
                         CornerRadius="{StaticResource CardRadius}"
                         Padding="{StaticResource CardPadding}">
-                    <TextBlock Text="{DynamicResource Onboarding.VoiceNeedsPack}"
-                               FontSize="12" TextWrapping="Wrap"
-                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Onboarding.VoicePick}"
+                                   FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <RadioButton x:Name="VoiceSourceManual" GroupName="VoiceSource" IsChecked="True"
+                                     VerticalContentAlignment="Top">
+                            <StackPanel Margin="4,0,0,0">
+                                <TextBlock Text="{DynamicResource Source.Manual}" FontSize="13"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{DynamicResource Source.ManualDesc}" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="VoiceSourceAuto" GroupName="VoiceSource" Margin="0,8,0,0"
+                                     VerticalContentAlignment="Top">
+                            <StackPanel Margin="4,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{DynamicResource Source.Auto}" FontSize="13" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <Border Background="{StaticResource ComboBgBrush}"
+                                            BorderBrush="{StaticResource CardBorderAccentBrush}"
+                                            BorderThickness="1" CornerRadius="4"
+                                            Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Source.AutoBadge}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Onboarding.AutoDesc}" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <TextBlock x:Name="VoiceKeyWarning" Visibility="Collapsed"
+                                   Text="{DynamicResource Source.NoKey}"
+                                   Foreground="{StaticResource TextWarnBrush}"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
                 </Border>
 
-                <Grid Margin="0,20,0,0">
+                <Grid Margin="0,14,0,0">
                     <Button Content="{DynamicResource Common.Back}" Style="{StaticResource GhostBtn}"
                             HorizontalAlignment="Left" Click="OnVoiceBack"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="{DynamicResource Common.Later}" Style="{StaticResource TextBtn}"
                                 Margin="0,0,8,0" Click="OnVoiceSkip"/>
-                        <Button Content="{DynamicResource Onboarding.SetUp}" Style="{StaticResource AccentBtn}"
-                                Click="OnVoiceSetup"/>
+                        <Button Content="{DynamicResource Common.Next}" Style="{StaticResource AccentBtn}"
+                                Click="OnVoiceNext"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>

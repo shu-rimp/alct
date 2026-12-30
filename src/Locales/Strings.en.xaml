@@ -228,8 +228,8 @@
     <sys:String x:Key="Onboarding.InputStep3" xml:space="preserve">Paste with Ctrl+V.</sys:String>
     <sys:String x:Key="Onboarding.InputTip" xml:space="preserve">Tip: Text is translated only when you press the hotkey. Normal copy and paste still work as usual.</sys:String>
     <sys:String x:Key="Onboarding.VoiceDesc" xml:space="preserve">Translates speech in real time. Subtitles appear automatically when someone speaks.</sys:String>
-    <sys:String x:Key="Onboarding.VoiceNeedsPack" xml:space="preserve">This needs a Windows 11 Live Captions speech pack. Set it up now?</sys:String>
-    <sys:String x:Key="Onboarding.SetUp" xml:space="preserve">Set up</sys:String>
+    <sys:String x:Key="Onboarding.VoicePick" xml:space="preserve">Choose how speech is recognized. You can change it later.</sys:String>
+    <sys:String x:Key="Onboarding.AutoDesc" xml:space="preserve">Recognizes English, Japanese, Korean and Chinese. Needs a Gemini API key. While voice translation is on, all sound playing on this PC is sent to Google.</sys:String>
     <sys:String x:Key="Onboarding.PackTitle" xml:space="preserve">Set up voice translation</sys:String>
     <sys:String x:Key="Onboarding.PackPick" xml:space="preserve">Choose the language others speak, then follow the video below to install its speech pack. It takes about 1–3 minutes.</sys:String>
     <sys:String x:Key="Onboarding.PackInstall" xml:space="preserve">Follow the video below to install the Windows Live Captions speech pack. It takes about 1–3 minutes.</sys:String>

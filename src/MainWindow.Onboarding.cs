@@ -18,7 +18,11 @@ public partial class MainWindow
         onboarding.ApiKeysRegistered  += OnOnboardingApiKeysRegistered;
         onboarding.UiLanguageSelected += locale => OnOnboardingUiLanguageSelected(onboarding, locale);
         onboarding.SourceLangSelected += OnOnboardingSourceLangSelected;
+        onboarding.AutoDetectAgreed += OnOnboardingAutoDetectAgreed;
         onboarding.OnboardingCompleted += OnOnboardingReachedDone;
+        onboarding.SetApiKeys(
+            _translation.GetCredential(TranslationEngine.DeepL), _translation.GetCredential(TranslationEngine.Gemini),
+            _translation.GetCredential(TranslationEngine.Langbly), _translation.GetCredential(TranslationEngine.MyMemory));
 
         onboarding.ShowDialog();
 
@@ -58,31 +62,38 @@ public partial class MainWindow
         _updatingLang = false;
     }
 
+    // 온보딩에서 자동 감지에 동의하고 키까지 넣었다. 소리 전송은 온보딩 창을 닫은 뒤 RestoreCaptionsAsync에서 시작한다.
+    private void OnOnboardingAutoDetectAgreed()
+    {
+        _userSettings.AutoDetectVoice = true;
+        _userSettings.CaptionModeEnabled = true;
+        UserSettingsService.Save(_userSettings);
+        _translation.SetVoiceEngine(ActiveVoiceEngine(_settings.SelectedVoiceEngine));
+
+        _updatingCaption = true;
+        _settings.SetAutoDetect(true);
+        _settings.SetCaptionMode(true);
+        _langOverlay.SetCaptionMode(true);
+        _updatingCaption = false;
+    }
+
+    // 저장된 키를 채워서 연 창의 결과라 빈 값은 사용자가 지운 것이다
     private void OnOnboardingApiKeysRegistered(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
     {
-        if (!string.IsNullOrEmpty(deepLKey))
-        {
-            _translation.UpdateCredential(TranslationEngine.DeepL, deepLKey);
-            SaveAppSetting("DeepLApiKey", deepLKey);
-            _settings.SetDeepLApiKey(deepLKey);
-        }
-        if (!string.IsNullOrEmpty(geminiKey))
-        {
-            _translation.UpdateCredential(TranslationEngine.Gemini, geminiKey);
-            SaveAppSetting("GeminiApiKey", geminiKey);
-            _settings.SetGeminiApiKey(geminiKey);
-        }
-        if (!string.IsNullOrEmpty(langblyKey))
-        {
-            _translation.UpdateCredential(TranslationEngine.Langbly, langblyKey);
-            SaveAppSetting("LangblyApiKey", langblyKey);
-            _settings.SetLangblyApiKey(langblyKey);
-        }
-        if (!string.IsNullOrEmpty(myMemoryEmail))
-        {
-            _translation.UpdateCredential(TranslationEngine.MyMemory, myMemoryEmail);
-            SaveAppSetting("MyMemoryEmail", myMemoryEmail);
-            _settings.SetMyMemoryEmail(myMemoryEmail);
-        }
+        _translation.UpdateCredential(TranslationEngine.DeepL, deepLKey);
+        SaveAppSetting("DeepLApiKey", deepLKey);
+        _settings.SetDeepLApiKey(deepLKey);
+
+        _translation.UpdateCredential(TranslationEngine.Gemini, geminiKey);
+        SaveAppSetting("GeminiApiKey", geminiKey);
+        _settings.SetGeminiApiKey(geminiKey);
+
+        _translation.UpdateCredential(TranslationEngine.Langbly, langblyKey);
+        SaveAppSetting("LangblyApiKey", langblyKey);
+        _settings.SetLangblyApiKey(langblyKey);
+
+        _translation.UpdateCredential(TranslationEngine.MyMemory, myMemoryEmail);
+        SaveAppSetting("MyMemoryEmail", myMemoryEmail);
+        _settings.SetMyMemoryEmail(myMemoryEmail);
     }
 }

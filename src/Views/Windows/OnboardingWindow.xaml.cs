@@ -34,11 +34,14 @@ public partial class OnboardingWindow : Window
     private string _sourceLang;
     private bool _packInstalled;
 
+    private string _deepLKey = "", _geminiKey = "", _langblyKey = "", _myMemoryEmail = "";
+
     private DispatcherTimer? _pollTimer;
 
     public event Action<string, string, string, string>? ApiKeysRegistered;
     public event Action<string>? UiLanguageSelected;
     public event Action<string>? SourceLangSelected;
+    public event Action? AutoDetectAgreed;
     public event Action? OnboardingCompleted;
 
     public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang, string userLang)
@@ -54,6 +57,12 @@ public partial class OnboardingWindow : Window
         SetLanguages(sourceLang, userLang);
         foreach (var button in UiLangPanel.Children.OfType<WpfRadioButton>())
             button.IsChecked = button.Tag as string == L.Locale;
+        if (!_voiceSupported)  // Windows 10 — 자동 감지만 쓸 수 있다
+        {
+            VoiceSourceManual.IsEnabled = false;
+            VoiceSourceManual.Opacity = 0.5;
+            VoiceSourceAuto.IsChecked = true;
+        }
         Loaded += OnWindowLoaded;
     }
 
@@ -70,6 +79,15 @@ public partial class OnboardingWindow : Window
     }
 
     public static OnboardingWindow ForLanguagePackInstall(string sourceLang) => new(sourceLang);
+
+    // 이미 저장된 키 — 키 입력 창에 그대로 보여주고, 있으면 다시 묻지 않는다
+    public void SetApiKeys(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
+    {
+        _deepLKey = deepLKey;
+        _geminiKey = geminiKey;
+        _langblyKey = langblyKey;
+        _myMemoryEmail = myMemoryEmail;
+    }
 
     // 상대 언어 후보에서 내 언어는 뺀다
     public void SetLanguages(string sourceLang, string userLang)
@@ -114,9 +132,6 @@ public partial class OnboardingWindow : Window
 
         ChatHotkeyLabel.Text  = HotkeyManager.FormatHotkey(_captureMods, _captureVKey);
         InputHotkeyLabel.Text = HotkeyManager.FormatHotkey(_inputMods, _inputVKey);
-
-        if (!_voiceSupported)
-            Dot4.Visibility = Visibility.Collapsed;
 
         LoadDemoVideo(ChatDemoMedia,  "chat-translation-demo.mp4");
         LoadDemoVideo(InputDemoMedia, "input-translation-demo.mp4");
@@ -168,8 +183,7 @@ public partial class OnboardingWindow : Window
         var active   = (SolidColorBrush)FindResource("AccentBrush");
         var inactive = (SolidColorBrush)FindResource("TextMutedBrush");
         int activeDot = DotMap[step];
-        int dotCount = _voiceSupported ? 5 : 4;
-        for (int i = 0; i < dotCount; i++)
+        for (int i = 0; i < _dots.Length; i++)
             _dots[i].Fill = i == activeDot ? active : inactive;
     }
 
@@ -192,8 +206,7 @@ public partial class OnboardingWindow : Window
 
     private void OnInputBack(object sender, RoutedEventArgs e) => GoToStep(STEP_CHAT);
 
-    private void OnInputNext(object sender, RoutedEventArgs e)
-        => GoToStep(_voiceSupported ? STEP_VOICE : STEP_DONE);
+    private void OnInputNext(object sender, RoutedEventArgs e) => GoToStep(STEP_VOICE);
 
     private void OnInputMediaEnded(object sender, RoutedEventArgs e)
     {
@@ -205,7 +218,22 @@ public partial class OnboardingWindow : Window
 
     private void OnVoiceBack(object sender, RoutedEventArgs e) => GoToStep(STEP_INPUT);
     private void OnVoiceSkip(object sender, RoutedEventArgs e) => GoToStep(STEP_DONE);
-    private void OnVoiceSetup(object sender, RoutedEventArgs e) => GoToStep(STEP_VOICE_SETUP);
+
+    private void OnVoiceNext(object sender, RoutedEventArgs e)
+    {
+        if (VoiceSourceAuto.IsChecked != true) { GoToStep(STEP_VOICE_SETUP); return; }
+
+        // 자동 감지는 PC 소리를 구글로 보내므로 동의와 키가 모두 있어야 켜진다. 하나라도 없으면 이 화면에 남는다.
+        bool needsKey = string.IsNullOrWhiteSpace(_geminiKey);
+        if (new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true) return;
+        if (needsKey) ShowApiConfig(TranslationEngine.Gemini);
+        bool hasKey = !string.IsNullOrWhiteSpace(_geminiKey);
+        VoiceKeyWarning.Visibility = hasKey ? Visibility.Collapsed : Visibility.Visible;
+        if (!hasKey) return;
+
+        AutoDetectAgreed?.Invoke();
+        GoToStep(STEP_DONE);
+    }
 
     private void OnVoiceMediaEnded(object sender, RoutedEventArgs e)
     {
@@ -288,11 +316,14 @@ public partial class OnboardingWindow : Window
 
     // ── Step 4: Done ──
 
-    private void OnApiUpsellRegister(object sender, RoutedEventArgs e)
+    private void OnApiUpsellRegister(object sender, RoutedEventArgs e) => ShowApiConfig(TranslationEngine.MyMemory);
+
+    private void ShowApiConfig(TranslationEngine initialEngine)
     {
-        var modal = new ApiConfigModal("", "", "", "") { Owner = this };
-        if (modal.ShowDialog() == true)
-            ApiKeysRegistered?.Invoke(modal.DeepLApiKey, modal.GeminiApiKey, modal.LangblyApiKey, modal.MyMemoryEmail);
+        var modal = new ApiConfigModal(_deepLKey, _geminiKey, _langblyKey, _myMemoryEmail, initialEngine) { Owner = this };
+        if (modal.ShowDialog() != true) return;
+        SetApiKeys(modal.DeepLApiKey, modal.GeminiApiKey, modal.LangblyApiKey, modal.MyMemoryEmail);
+        ApiKeysRegistered?.Invoke(_deepLKey, _geminiKey, _langblyKey, _myMemoryEmail);
     }
 
     private void OnComplete(object sender, RoutedEventArgs e)

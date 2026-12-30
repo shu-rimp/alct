@@ -228,8 +228,8 @@
     <sys:String x:Key="Onboarding.InputStep3" xml:space="preserve">Ctrl+V로 붙여넣어요.</sys:String>
     <sys:String x:Key="Onboarding.InputTip" xml:space="preserve">Tip: 번역은 단축키를 누를 때만 실행돼요. 기존 복사/붙여넣기에 영향을 주지 않아요.</sys:String>
     <sys:String x:Key="Onboarding.VoiceDesc" xml:space="preserve">음성을 실시간으로 번역해요. 음성이 감지되면 자동으로 자막이 생겨요.</sys:String>
-    <sys:String x:Key="Onboarding.VoiceNeedsPack" xml:space="preserve">사용하려면 Windows 11 Live Captions 언어팩 설치가 필요해요. 지금 설정할까요?</sys:String>
-    <sys:String x:Key="Onboarding.SetUp" xml:space="preserve">설정하기</sys:String>
+    <sys:String x:Key="Onboarding.VoicePick" xml:space="preserve">알아듣는 방식을 골라주세요. 설정에서 언제든 바꿀 수 있어요.</sys:String>
+    <sys:String x:Key="Onboarding.AutoDesc" xml:space="preserve">영어·일본어·한국어·중국어를 알아서 구분해요. Gemini API 키가 필요하고, 음성 번역이 켜져 있는 동안 이 PC에서 나는 모든 소리가 구글로 전송돼요.</sys:String>
     <sys:String x:Key="Onboarding.PackTitle" xml:space="preserve">음성 번역 준비</sys:String>
     <sys:String x:Key="Onboarding.PackPick" xml:space="preserve">상대가 쓰는 언어를 고른 뒤, 아래 영상을 따라 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요.</sys:String>
     <sys:String x:Key="Onboarding.PackInstall" xml:space="preserve">아래 영상을 따라 Windows Live Captions 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요.</sys:String>
