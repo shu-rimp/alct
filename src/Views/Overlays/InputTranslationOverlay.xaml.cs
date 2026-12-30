@@ -48,13 +48,13 @@ public partial class InputTranslationOverlay : Window
 
     // ── 공개 API ─────────────────────────────────────────────────────────
     // 핫키 핸들러(UI 스레드)에서 호출. 번역이 진행되는 동안 "번역 중"을 먼저 띄운다.
-    public void ShowLoading(string message = "번역 중…")
+    public void ShowLoading()
     {
         Dispatcher.Invoke(() =>
         {
             _hideTimer?.Stop();
             SetState(spinner: true, dot: null);
-            MessageText.Text = message;
+            MessageText.Text = L.T("Notice.Translating");
             HintText.Visibility = Visibility.Collapsed;
             PositionOverlay();
         });
@@ -66,8 +66,8 @@ public partial class InputTranslationOverlay : Window
         Dispatcher.Invoke(() =>
         {
             SetState(spinner: false, dot: DotReady);
-            MessageText.Text = "번역 준비 완료";
-            HintText.Text = "번역을 원하면 단축키를 눌러주세요.";
+            MessageText.Text = L.T("Notice.Ready");
+            HintText.Text = L.T("Notice.ReadyHint");
             HintText.Visibility = Visibility.Visible;
             PositionOverlay();
             ScheduleAutoHide();
@@ -81,7 +81,7 @@ public partial class InputTranslationOverlay : Window
         {
             SetState(spinner: false, dot: DotSuccess);
             MessageText.Text = Truncate(translated, MAX_RESULT_CHARS);
-            HintText.Text = "Ctrl+V로 붙여넣으세요";
+            HintText.Text = L.T("Notice.Paste");
             HintText.Visibility = Visibility.Visible;
             PositionOverlay();
             ScheduleAutoHide();

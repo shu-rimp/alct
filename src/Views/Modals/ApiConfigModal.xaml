@@ -1,8 +1,9 @@
 <Window x:Class="AlctClient.Views.Modals.ApiConfigModal"
+        FontFamily="{DynamicResource UiFont}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:utils="clr-namespace:AlctClient.Utils"
-        Title="번역 엔진 설정"
+        Title="{DynamicResource Engine.Title}"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -90,7 +91,7 @@
 
             <!-- 헤더 -->
             <Grid Grid.Row="0" Margin="18,16,18,0">
-                <TextBlock Text="번역 엔진 설정"
+                <TextBlock Text="{DynamicResource Engine.Title}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="14" FontWeight="SemiBold"
                            VerticalAlignment="Center"/>
@@ -186,7 +187,7 @@
                                     CornerRadius="{StaticResource ButtonRadius}">
                                 <Grid>
                                     <TextBlock x:Name="ApiKeyPlaceholder"
-                                               Text="붙여넣기 버튼 클릭"
+                                               Text="{DynamicResource Engine.PastePlaceholder}"
                                                Foreground="{StaticResource TextMutedBrush}"
                                                FontSize="12" Padding="10,8"
                                                IsHitTestVisible="False"
@@ -211,18 +212,18 @@
                                 </Grid>
                             </Border>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0">
-                                <Button Content="붙여넣기" Style="{StaticResource InputActionButton}"
+                                <Button Content="{DynamicResource Engine.Paste}" Style="{StaticResource InputActionButton}"
                                         Margin="0,0,4,0" Click="OnPaste"/>
-                                <Button Content="삭제" Style="{StaticResource InputActionButton}"
+                                <Button Content="{DynamicResource Engine.Clear}" Style="{StaticResource InputActionButton}"
                                         Click="OnClear"/>
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="KeyValidLabel"
                                    Foreground="#4ade80" FontSize="11"
                                    Margin="0,0,0,6" Visibility="Collapsed"
-                                   Text="✓ 유효한 키입니다"/>
+                                   Text="{DynamicResource Engine.KeyValid}"/>
                         <TextBlock x:Name="KeyShareNotice"
-                                   Text="🔒 API 키는 절대 타인에게 공유하지 마세요."
+                                   Text="{DynamicResource Engine.KeyPrivate}"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    FontSize="11" Margin="0,0,0,12"/>
 
@@ -235,7 +236,7 @@
                                 Visibility="Collapsed">
                             <StackPanel>
                                 <Grid Margin="0,0,0,7">
-                                    <TextBlock Text="API 문자 사용량"
+                                    <TextBlock Text="{DynamicResource Engine.Usage}"
                                                Foreground="{StaticResource TextMutedBrush}"
                                                FontSize="11"/>
                                     <TextBlock x:Name="UsageText"
@@ -369,7 +370,7 @@
                         <TextBlock Foreground="{StaticResource TextMutedBrush}"
                                    FontSize="11" Margin="0,16,0,0"
                                    TextWrapping="Wrap" LineHeight="17">
-                            <Run Text="번역 서비스의 무료 요금제는 입력 내용이 품질 개선·학습이나 번역 메모리 보관에 쓰일 수 있어요. "/><Hyperlink Click="OnOpenTerms" Foreground="{StaticResource AccentBrush}">자세히 보기</Hyperlink>
+                            <Run Text="{DynamicResource Engine.DataNote}"/> <Hyperlink Click="OnOpenTerms" Foreground="{StaticResource AccentBrush}"><Run Text="{DynamicResource Engine.LearnMore}"/></Hyperlink>
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
@@ -380,7 +381,7 @@
                     BorderThickness="0,1,0,0">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                             Margin="18,12,18,14">
-                    <Button Content="취소" Click="OnCancel" Margin="0,0,8,0">
+                    <Button Content="{DynamicResource Common.Cancel}" Click="OnCancel" Margin="0,0,8,0">
                         <Button.Style>
                             <Style TargetType="Button">
                                 <Setter Property="Background" Value="{StaticResource InputBgBrush}"/>
@@ -411,7 +412,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button x:Name="SaveBtn" Content="저장" Click="OnSave">
+                    <Button x:Name="SaveBtn" Content="{DynamicResource Common.Save}" Click="OnSave">
                         <Button.Style>
                             <Style TargetType="Button">
                                 <Setter Property="Background" Value="{StaticResource AccentBrush}"/>

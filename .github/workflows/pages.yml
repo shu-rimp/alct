@@ -53,11 +53,22 @@ jobs:
           notes=""
           [ -f "$notes_file" ] && notes=$(cat "$notes_file")
 
+          # 언어별 노트: release-notes/{version}.{en,ja,zh}.txt가 있는 것만 담는다.
+          # release_notes(한국어)는 이미 배포된 버전이 읽으므로 형식을 바꾸지 말 것.
+          notes_i18n='{}'
+          for lang in en ja zh; do
+            file="release-notes/${version}.${lang}.txt"
+            if [ -f "$file" ]; then
+              notes_i18n=$(jq -n --argjson all "$notes_i18n" --arg lang "$lang" --arg text "$(cat "$file")" '$all + {($lang): $text}')
+            fi
+          done
+
           jq -n \
             --arg version "$version" \
             --arg url "https://github.com/shu-rimp/alct/releases/latest/download/ALCT.exe" \
             --arg notes "$notes" \
-            '{latest_version: $version, download_url: $url, release_notes: $notes}' \
+            --argjson notes_i18n "$notes_i18n" \
+            '{latest_version: $version, download_url: $url, release_notes: $notes, release_notes_i18n: $notes_i18n}' \
             > _site/update/version.json
 
           touch _site/.nojekyll  # Jekyll 처리 비활성화(정적 파일 그대로 서빙)

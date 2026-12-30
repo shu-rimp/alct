@@ -3,7 +3,7 @@
 C# .NET 8 WPF overlay for real-time game translation (WPF-UI 3.1, xUnit in `Tests/`).
 - **Chat**: hotkey → screen capture → on-device OCR → translation → overlay
 - **Voice**: Windows Live Captions → UI Automation polling (`CaptionMonitorService`) → translation → subtitle overlay
-- **Input**: user copies Korean → hotkey → translate → result written back to clipboard (user pastes manually; no auto-paste)
+- **Input**: user copies text in their own language → hotkey → translate → result written back to clipboard (user pastes manually; no auto-paste)
 
 ## Layout
 - `src/MainWindow.{Caption,Hotkeys,Onboarding,Overlays,Settings}.cs` — partial classes per concern
@@ -27,4 +27,5 @@ C# .NET 8 WPF overlay for real-time game translation (WPF-UI 3.1, xUnit in `Test
 
 ## Code Style
 camelCase variables, UPPER_SNAKE_CASE constants, one function = one responsibility, prefer LINQ.
-Log messages (`Logger.Info`/`Logger.Error`) are always English — UI strings stay Korean.
+Log messages (`Logger.Info`/`Logger.Error`) are always English.
+UI strings live in `src/Locales/Strings.{ko,en,ja,zh}.xaml` — use `{DynamicResource Key}` in XAML and `L.T("Key")` in code, and change all four languages together (`Tests/LocalizationTests.cs` checks keys and placeholders). Korean uses 해요체. Code-built text must be rebuilt on `L.LocaleChanged`.

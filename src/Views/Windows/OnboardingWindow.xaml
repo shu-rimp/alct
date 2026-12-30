@@ -1,7 +1,8 @@
 <Window x:Class="AlctClient.Views.Windows.OnboardingWindow"
+        FontFamily="{DynamicResource UiFont}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ALCT 설정"
+        Title="{DynamicResource Common.SettingsTitle}"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -109,7 +110,7 @@
             <Button Grid.RowSpan="2"
                     HorizontalAlignment="Right" VerticalAlignment="Top"
                     Width="28" Height="28" Margin="0,10,10,0"
-                    ToolTip="앱 종료"
+                    ToolTip="{DynamicResource Onboarding.Quit}"
                     Click="OnCloseApp">
                 <Button.Style>
                     <Style TargetType="Button">
@@ -145,30 +146,45 @@
                 <Image x:Name="LogoImage" Width="72" Height="72"
                        RenderOptions.BitmapScalingMode="HighQuality"
                        HorizontalAlignment="Center" Margin="0,0,0,20"/>
-                <TextBlock Text="ALCT에 오신 것을 환영합니다"
+                <TextBlock Text="{DynamicResource Onboarding.Welcome}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="20" FontWeight="SemiBold"
                            HorizontalAlignment="Center" TextAlignment="Center"
                            Margin="0,0,0,10"/>
-                <TextBlock Text="ALCT는 온라인 게임에 특화된 오버레이 번역기입니다. 기능들을 차례로 소개할게요."
+                <TextBlock Text="{DynamicResource Onboarding.Intro}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="13" TextAlignment="Center"
                            HorizontalAlignment="Center"
                            TextWrapping="Wrap" Margin="0,0,0,36"/>
-                <Button Content="시작하기" Style="{StaticResource AccentBtn}"
+                <!-- 언어 이름은 읽을 수 있는 사람이 찾도록 번역하지 않는다 -->
+                <StackPanel x:Name="UiLangPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,24">
+                    <RadioButton Content="English" Tag="en" GroupName="UiLang" MinWidth="0"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 Margin="0,0,14,0" Checked="OnUiLangChecked"/>
+                    <RadioButton Content="한국어" Tag="ko" GroupName="UiLang" MinWidth="0"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 Margin="0,0,14,0" Checked="OnUiLangChecked"/>
+                    <RadioButton Content="日本語" Tag="ja" GroupName="UiLang" MinWidth="0"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 Margin="0,0,14,0" Checked="OnUiLangChecked"/>
+                    <RadioButton Content="简体中文" Tag="zh" GroupName="UiLang" MinWidth="0"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 Margin="0,0,0,0" Checked="OnUiLangChecked"/>
+                </StackPanel>
+                <Button Content="{DynamicResource Common.Start}" Style="{StaticResource AccentBtn}"
                         Width="240" Click="OnStep0Start"/>
             </StackPanel>
 
             <!-- ═══════════════════ Step 1: 텍스트 번역 소개 ═══════════════════ -->
             <StackPanel x:Name="StepChatPanel" Grid.Row="0"
                         Visibility="Collapsed" Margin="36,0,36,0" VerticalAlignment="Center">
-                <TextBlock Text="1 / 3 · 기능 소개"
+                <TextBlock Text="{DynamicResource Onboarding.Step1}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" Margin="0,0,0,10"/>
-                <TextBlock Text="💬 텍스트 번역"
+                <TextBlock Text="{DynamicResource Common.TextTranslationIcon}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="텍스트를 번역해 화면에 띄워줘요."
+                <TextBlock Text="{DynamicResource Onboarding.TextDesc}"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -190,7 +206,7 @@
                         Padding="11,6" Margin="0,0,0,12"
                         HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="단축키  " FontSize="12"
+                        <TextBlock Text="{DynamicResource Onboarding.Hotkey}" FontSize="12" Margin="0,0,8,0"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    VerticalAlignment="Center"/>
                         <TextBlock x:Name="ChatHotkeyLabel" FontSize="12" FontFamily="Consolas"
@@ -206,19 +222,19 @@
                     <StackPanel>
                         <TextBlock FontSize="12" TextWrapping="Wrap"
                                    Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,3">
-                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold">짧게</Run> 저장된 영역을 번역해요.
+                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Text="{DynamicResource Common.ShortPress}"/> <Run Text="{DynamicResource Onboarding.ShortPressDesc}"/>
                         </TextBlock>
                         <TextBlock FontSize="12" TextWrapping="Wrap"
                                    Foreground="{StaticResource TextSecondaryBrush}">
-                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold">길게</Run> 드래그로 번역할 영역을 직접 지정해요.
+                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Text="{DynamicResource Common.LongPress}"/> <Run Text="{DynamicResource Onboarding.LongPressDesc}"/>
                         </TextBlock>
                     </StackPanel>
                 </Border>
 
                 <Grid Margin="0,20,0,0">
-                    <Button Content="이전" Style="{StaticResource GhostBtn}"
+                    <Button Content="{DynamicResource Common.Back}" Style="{StaticResource GhostBtn}"
                             HorizontalAlignment="Left" Click="OnChatBack"/>
-                    <Button Content="다음 →" Style="{StaticResource AccentBtn}"
+                    <Button Content="{DynamicResource Common.Next}" Style="{StaticResource AccentBtn}"
                             HorizontalAlignment="Right" Click="OnChatNext"/>
                 </Grid>
             </StackPanel>
@@ -226,13 +242,13 @@
             <!-- ═══════════════════ Step 2: 입력창 번역 소개 ═══════════════════ -->
             <StackPanel x:Name="StepInputPanel" Grid.Row="0"
                         Visibility="Collapsed" Margin="36,0,36,0" VerticalAlignment="Center">
-                <TextBlock Text="2 / 3 · 기능 소개"
+                <TextBlock Text="{DynamicResource Onboarding.Step2}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" Margin="0,0,0,10"/>
-                <TextBlock Text="⌨️ 입력창 번역"
+                <TextBlock Text="{DynamicResource Onboarding.InputTitle}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="내가 쓴 텍스트를 상대 언어로 번역해요."
+                <TextBlock Text="{DynamicResource Onboarding.InputDesc}"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -252,7 +268,7 @@
                         Padding="11,6" Margin="0,0,0,12"
                         HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="단축키  " FontSize="12"
+                        <TextBlock Text="{DynamicResource Onboarding.Hotkey}" FontSize="12" Margin="0,0,8,0"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    VerticalAlignment="Center"/>
                         <TextBlock x:Name="InputHotkeyLabel" FontSize="12" FontFamily="Consolas"
@@ -266,15 +282,15 @@
                         Padding="{StaticResource CardPadding}">
                     <StackPanel>
                         <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,3">
-                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold">①</Run> 텍스트를 복사해요.
+                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Text="①"/> <Run Text="{DynamicResource Onboarding.InputStep1}"/>
                         </TextBlock>
                         <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,3">
-                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold">②</Run> 단축키를 눌러요.
+                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Text="②"/> <Run Text="{DynamicResource Onboarding.InputStep2}"/>
                         </TextBlock>
                         <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
-                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold">③</Run> Ctrl+V로 붙여넣어요.
+                            <Run Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Text="③"/> <Run Text="{DynamicResource Onboarding.InputStep3}"/>
                         </TextBlock>
-                        <TextBlock Text="Tip: 번역은 단축키를 누를 때만 실행돼요. 기존 복사/붙여넣기에 영향을 주지 않아요."
+                        <TextBlock Text="{DynamicResource Onboarding.InputTip}"
                                    FontSize="11" TextWrapping="Wrap"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    Margin="0,8,0,0"/>
@@ -282,9 +298,9 @@
                 </Border>
 
                 <Grid Margin="0,20,0,0">
-                    <Button Content="이전" Style="{StaticResource GhostBtn}"
+                    <Button Content="{DynamicResource Common.Back}" Style="{StaticResource GhostBtn}"
                             HorizontalAlignment="Left" Click="OnInputBack"/>
-                    <Button Content="다음 →" Style="{StaticResource AccentBtn}"
+                    <Button Content="{DynamicResource Common.Next}" Style="{StaticResource AccentBtn}"
                             HorizontalAlignment="Right" Click="OnInputNext"/>
                 </Grid>
             </StackPanel>
@@ -292,19 +308,18 @@
             <!-- ═══════════════════ Step 3: 음성 번역 소개 ═══════════════════ -->
             <StackPanel x:Name="StepVoicePanel" Grid.Row="0"
                         Visibility="Collapsed" Margin="36,0,36,0" VerticalAlignment="Center">
-                <TextBlock Text="3 / 3 · 기능 소개"
+                <TextBlock Text="{DynamicResource Onboarding.Step3}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" Margin="0,0,0,10"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <TextBlock Text="🎙️ 실시간 음성 번역"
+                    <TextBlock Text="{DynamicResource Common.VoiceTranslationLive}"
                                Foreground="{StaticResource TextPrimaryBrush}"
                                FontSize="17" FontWeight="SemiBold"
                                VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock Foreground="{StaticResource TextSecondaryBrush}"
-                           FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14">
-                    음성을 실시간으로 번역해요. 음성이 감지되면 자동으로 자막이 생겨요.<Run Foreground="{StaticResource TextMutedBrush}"></Run>
-                </TextBlock>
+                <TextBlock Text="{DynamicResource Onboarding.VoiceDesc}"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                 <Border Background="{StaticResource CardBgBrush}"
                         CornerRadius="{StaticResource CardRadius}"
@@ -319,18 +334,18 @@
                 <Border Background="{StaticResource CardBgBrush}"
                         CornerRadius="{StaticResource CardRadius}"
                         Padding="{StaticResource CardPadding}">
-                    <TextBlock Text="사용하려면 Windows 11 Live Captions 언어팩 설치가 필요해요. 지금 설정할까요?"
+                    <TextBlock Text="{DynamicResource Onboarding.VoiceNeedsPack}"
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{StaticResource TextSecondaryBrush}"/>
                 </Border>
 
                 <Grid Margin="0,20,0,0">
-                    <Button Content="이전" Style="{StaticResource GhostBtn}"
+                    <Button Content="{DynamicResource Common.Back}" Style="{StaticResource GhostBtn}"
                             HorizontalAlignment="Left" Click="OnVoiceBack"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="나중에" Style="{StaticResource TextBtn}"
+                        <Button Content="{DynamicResource Common.Later}" Style="{StaticResource TextBtn}"
                                 Margin="0,0,8,0" Click="OnVoiceSkip"/>
-                        <Button Content="설정하기" Style="{StaticResource AccentBtn}"
+                        <Button Content="{DynamicResource Onboarding.SetUp}" Style="{StaticResource AccentBtn}"
                                 Click="OnVoiceSetup"/>
                     </StackPanel>
                 </Grid>
@@ -339,28 +354,28 @@
             <!-- ═══════════════════ Step 3b: 언어팩 설치 ═══════════════════ -->
             <StackPanel x:Name="StepVoiceSetupPanel" Grid.Row="0"
                         Visibility="Collapsed" Margin="36,0,36,0" VerticalAlignment="Center">
-                <TextBlock Text="3 / 3 · 언어팩 설치"
+                <TextBlock Text="{DynamicResource Onboarding.StepPack}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" Margin="0,0,0,10"/>
-                <TextBlock Text="음성 번역 준비"
+                <TextBlock Text="{DynamicResource Onboarding.PackTitle}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="PackGuide" Text="상대가 쓰는 언어를 고른 뒤, 아래 영상을 따라 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요."
+                <TextBlock x:Name="PackGuide" Text="{DynamicResource Onboarding.PackPick}"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                 <!-- 상대가 쓰는 언어 — 이 언어의 팩만 설치하면 된다 (설정에서 연 설치 안내에서는 숨김) -->
                 <StackPanel x:Name="PackLangPanel" Orientation="Horizontal" Margin="0,0,0,12">
-                    <RadioButton x:Name="PackJa" Content="일본어" Tag="ja-JP" GroupName="PackLang"
+                    <RadioButton x:Name="PackJa" Content="{DynamicResource Lang.ja-JP}" Tag="ja-JP" GroupName="PackLang"
                                  Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
                                  MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
-                    <RadioButton x:Name="PackZh" Content="중국어" Tag="zh-CN" GroupName="PackLang"
+                    <RadioButton x:Name="PackZh" Content="{DynamicResource Lang.zh-CN}" Tag="zh-CN" GroupName="PackLang"
                                  Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
                                  MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
-                    <RadioButton x:Name="PackEn" Content="영어" Tag="en-US" GroupName="PackLang"
+                    <RadioButton x:Name="PackEn" Content="{DynamicResource Lang.en-US}" Tag="en-US" GroupName="PackLang"
                                  Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
                                  MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
-                    <RadioButton x:Name="PackKo" Content="한국어" Tag="ko-KR" GroupName="PackLang"
+                    <RadioButton x:Name="PackKo" Content="{DynamicResource Lang.ko-KR}" Tag="ko-KR" GroupName="PackLang"
                                  Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
                                  MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
                 </StackPanel>
@@ -375,13 +390,13 @@
                                   MediaEnded="OnGuideMediaEnded"/>
                 </Border>
 
-                <Button Content="⚙️  라이브 캡션 창 열기"
+                <Button Content="{DynamicResource Onboarding.OpenCaptions}"
                         Style="{StaticResource GhostBtn}"
                         HorizontalAlignment="Stretch"
                         Margin="0,0,0,10"
                         Click="OnOpenLiveCaptions"/>
 
-                <TextBlock Text="💡 라이브 캡션 창 우측 설정[⚙️] → 언어 변경에서 아래 언어팩을 선택해요."
+                <TextBlock Text="{DynamicResource Onboarding.PackHowTo}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" TextWrapping="Wrap" Margin="2,0,0,10"/>
 
@@ -406,22 +421,22 @@
                         <TextBlock x:Name="PackStatus" Grid.Column="2"
                                    VerticalAlignment="Center" FontSize="11"
                                    Foreground="{StaticResource TextMutedBrush}"
-                                   Text="확인 중..."/>
+                                   Text="{DynamicResource Onboarding.PackChecking}"/>
                     </Grid>
                 </Border>
                 <TextBlock x:Name="EnglishPackNote" Visibility="Collapsed"
-                           Text="영어 음성 인식은 중국어(간체) 언어팩에 포함돼 있어요."
+                           Text="{DynamicResource Onboarding.PackEnglishNote}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"/>
 
-                <TextBlock Text="언어팩이 설치되면 자동으로 확인돼요."
+                <TextBlock Text="{DynamicResource Onboarding.PackAuto}"
                            FontSize="11" Foreground="{StaticResource TextMutedBrush}"
                            Margin="0,0,0,0"/>
 
                 <Grid Margin="0,14,0,0">
-                    <Button Content="이전" Style="{StaticResource GhostBtn}"
+                    <Button Content="{DynamicResource Common.Back}" Style="{StaticResource GhostBtn}"
                             HorizontalAlignment="Left" Click="OnVoiceSetupBack"/>
-                    <Button x:Name="VoiceSetupNextBtn" Content="다음 →"
+                    <Button x:Name="VoiceSetupNextBtn" Content="{DynamicResource Common.Next}"
                             Style="{StaticResource AccentBtn}"
                             HorizontalAlignment="Right"
                             IsEnabled="False"
@@ -441,11 +456,11 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
-                <TextBlock Text="준비 완료!"
+                <TextBlock Text="{DynamicResource Onboarding.DoneTitle}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="20" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                <TextBlock Text="이제 게임에서 ALCT를 바로 사용해 보세요."
+                <TextBlock Text="{DynamicResource Onboarding.DoneDesc}"
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="13" HorizontalAlignment="Center"
                            TextAlignment="Center" Margin="0,0,0,18"/>
@@ -458,7 +473,7 @@
                         Padding="{StaticResource CardPadding}"
                         Margin="0,0,0,18">
                     <StackPanel>
-                        <TextBlock Text="💎  더 자연스러운 번역을 원하세요? (권장)"
+                        <TextBlock Text="{DynamicResource Onboarding.UpsellTitle}"
                                    FontSize="13" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    Margin="0,0,0,10"/>
@@ -472,16 +487,16 @@
                         <TextBlock FontSize="12" TextWrapping="Wrap"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,0,0,12">
-                            DeepL·Gemini API 키를 등록하면 번역이 훨씬 자연스러워져요. 나중에 설정에서 언제든지 추가할 수 있어요.<Run Foreground="{StaticResource TextMutedBrush}"> (무료 플랜 지원)</Run>
+                            <Run Text="{DynamicResource Onboarding.UpsellDesc}"/> <Run Foreground="{StaticResource TextMutedBrush}" Text="{DynamicResource Onboarding.UpsellFree}"/>
                         </TextBlock>
-                        <Button Content="키 등록하기 (선택)"
+                        <Button Content="{DynamicResource Onboarding.UpsellButton}"
                                 Style="{StaticResource GhostBtn}"
                                 HorizontalAlignment="Stretch"
                                 Click="OnApiUpsellRegister"/>
                     </StackPanel>
                 </Border>
 
-                <Button Content="시작하기" Style="{StaticResource AccentBtn}"
+                <Button Content="{DynamicResource Common.Start}" Style="{StaticResource AccentBtn}"
                         HorizontalAlignment="Stretch"
                         Click="OnComplete"/>
             </StackPanel>

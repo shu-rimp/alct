@@ -14,19 +14,19 @@
 </p>
 
 <p align="center">
-  ALCT is a <b>real-time translation overlay</b> that translates foreign text and speech into Korean and displays it over your screen.<br/>
+  ALCT is a <b>real-time translation overlay</b> that translates foreign text and speech into your language and displays it over your screen.<br/>
   Without any tedious steps, it translates voice, text, and input quickly and easily — and works just as well in special environments like online gaming.
 </p>
 
 
-> ALCT translates foreign languages (Japanese · Simplified Chinese · English) **into Korean**. (Support for other languages is under consideration.)
+> ALCT translates between **Korean, Japanese, Simplified Chinese, and English**, and its interface is available in all four. (The game glossary applies only when translating into Korean.)
 
 
 ---
 
 ## Overview
 
-ALCT reads the text (or speech) on your screen and shows a Korean translation as a transparent overlay.
+ALCT reads the text (or speech) on your screen and shows a translation as a transparent overlay.
 
 **1. Lightweight** — Translation is handled by external translation-service APIs, and text OCR is designed to run lightly on-device only at the moment you press the hotkey, keeping load to a minimum.
 
@@ -89,7 +89,7 @@ ALCT provides three features.
 
 ### 🎙️ Voice translation
 
-Enable the `Real-time voice translation` toggle and it automatically generates Korean subtitles whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
+Enable the `Live voice translation` toggle and it automatically generates subtitles in your language whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
 
 > This feature uses **Windows 11 Live Captions**, so it's only available on **Windows 11 22H2 or later**.
 
@@ -129,7 +129,7 @@ Download the latest **`ALCT.exe`** from the [Releases page](https://github.com/s
 ```
 Voice:  Windows Live Captions → UI Automation polling → translation API → subtitle overlay
 text:   hotkey → screen capture → on-device OCR → translation API → overlay
-Input:  clipboard (Korean) → translation API → clipboard (translated) → you paste
+Input:  clipboard (your language) → translation API → clipboard (translated) → you paste
 ```
 
 - **OCR** is processed on-device, so the screen image is never transmitted externally.

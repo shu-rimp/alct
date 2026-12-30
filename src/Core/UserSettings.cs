@@ -1,24 +1,55 @@
+using AlctClient.Utils;
 using System.Text.Json.Serialization;
 
 namespace AlctClient.Core;
 
 public class UserSettings
 {
-    public const string DEFAULT_USER_LANG = "ko-KR";
-
     // 상대 언어 — 음성·채팅을 읽을 언어이자 입력 번역의 도착 언어
     public string SourceLang { get; set; } = "ja-JP";
 
-    // 내 언어 — 번역 결과의 언어이자 입력 번역의 출발 언어. null = 아직 고른 적 없음
+    // 내 언어 — 번역 결과의 언어이자 입력 번역의 출발 언어. null = 아직 고른 적 없음(온보딩 전) → UI 언어를 따른다
     public string? UserLang { get; set; }
 
     [JsonIgnore]
-    public string EffectiveUserLang => UserLang ?? DEFAULT_USER_LANG;
+    public string EffectiveUserLang => UserLang ?? L.LangOf(EffectiveUiLanguage);
 
-    // 내 언어를 고를 수 없던 버전에서 온 사용자는 늘 한국어로 번역받았다 — 기본값이 바뀌어도 그대로 유지한다
+    // UI 언어("en" "ko" "ja" "zh"). null = 아직 고른 적 없음 → Windows 표시 언어를 따른다
+    public string? UiLanguage { get; set; }
+
+    [JsonIgnore]
+    public string EffectiveUiLanguage => UiLanguage ?? L.FromWindows();
+
+    // 언어를 고를 수 없던 버전에서 온 사용자는 늘 한국어 화면에서 한국어로 번역받았다 — 그대로 유지한다
     internal void Migrate()
     {
-        if (OnboardingComplete) UserLang ??= DEFAULT_USER_LANG;
+        if (OnboardingComplete)
+        {
+            UserLang ??= "ko-KR";
+            UiLanguage ??= "ko";
+        }
+        else AvoidSameLanguage();
+    }
+
+    // 온보딩에서 UI 언어를 고르면 내 언어도 따라 바뀐다
+    internal void ChooseUiLanguage(string locale)
+    {
+        UiLanguage = locale;
+        AvoidSameLanguage();
+    }
+
+    // 온보딩을 마치면 언어를 확정해 저장한다. 비워 두면 다음 실행 때 Migrate가 예전 사용자로 보고 한국어로 바꾼다.
+    internal void CompleteOnboarding()
+    {
+        UserLang ??= EffectiveUserLang;
+        UiLanguage ??= EffectiveUiLanguage;
+        OnboardingComplete = true;
+    }
+
+    // 상대 언어 기본값(일본어)이 새 사용자의 내 언어와 겹치면 번역할 것이 없으므로 다른 언어로 바꾼다
+    private void AvoidSameLanguage()
+    {
+        if (SourceLang == EffectiveUserLang) SourceLang = EffectiveUserLang == "ja-JP" ? "en-US" : "ja-JP";
     }
 
     public bool CaptionModeEnabled { get; set; } = false;

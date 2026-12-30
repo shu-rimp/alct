@@ -37,10 +37,11 @@ public partial class OnboardingWindow : Window
     private DispatcherTimer? _pollTimer;
 
     public event Action<string, string, string, string>? ApiKeysRegistered;
+    public event Action<string>? UiLanguageSelected;
     public event Action<string>? SourceLangSelected;
     public event Action? OnboardingCompleted;
 
-    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang)
+    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang, string userLang)
     {
         _voiceSupported = WindowsApiHelper.IsLiveCaptionSupported();
         _installOnly    = false;
@@ -50,7 +51,9 @@ public partial class OnboardingWindow : Window
         _inputMods   = inputMods;
         _inputVKey   = inputVKey;
         _sourceLang  = sourceLang;
-        SelectPackLang();
+        SetLanguages(sourceLang, userLang);
+        foreach (var button in UiLangPanel.Children.OfType<WpfRadioButton>())
+            button.IsChecked = button.Tag as string == L.Locale;
         Loaded += OnWindowLoaded;
     }
 
@@ -59,19 +62,31 @@ public partial class OnboardingWindow : Window
         _voiceSupported = true;
         _installOnly    = true;
         InitializeComponent();
-        Title = "음성 번역 준비";
+        Title = L.T("Onboarding.PackTitle");
         _sourceLang = sourceLang;
         PackLangPanel.Visibility = Visibility.Collapsed;
-        PackGuide.Text = "아래 영상을 따라 Windows Live Captions 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요.";
+        PackGuide.Text = L.T("Onboarding.PackInstall");
         Loaded += OnWindowLoaded;
     }
 
     public static OnboardingWindow ForLanguagePackInstall(string sourceLang) => new(sourceLang);
 
-    private void SelectPackLang()
+    // 상대 언어 후보에서 내 언어는 뺀다
+    public void SetLanguages(string sourceLang, string userLang)
     {
+        _sourceLang = sourceLang;
         foreach (var button in new[] { PackJa, PackZh, PackEn, PackKo })
-            button.IsChecked = button.Tag as string == _sourceLang;
+        {
+            var lang = button.Tag as string;
+            button.IsChecked = lang == sourceLang;
+            button.Visibility = lang == userLang ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void OnUiLangChecked(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded && (sender as FrameworkElement)?.Tag is string locale && locale != L.Locale)
+            UiLanguageSelected?.Invoke(locale);
     }
 
     private async Task LoadLogoAsync()
@@ -223,15 +238,9 @@ public partial class OnboardingWindow : Window
     private void ResetVoiceSetupStatus()
     {
         _packInstalled = false;
-        PackName.Text = LanguagePackService.RequiredPack(_sourceLang) switch
-        {
-            "ja-JP" => "일본어(일본)",
-            "zh-CN" => "중국어(간체, 중국 본토)",
-            "ko-KR" => "한국어(대한민국)",
-            var other => other,
-        };
+        PackName.Text = L.T("Pack." + LanguagePackService.RequiredPack(_sourceLang));
         EnglishPackNote.Visibility = _sourceLang == "en-US" ? Visibility.Visible : Visibility.Collapsed;
-        UpdateInstallStatusUI(false, "확인 중...");
+        UpdateInstallStatusUI(false, L.T("Onboarding.PackChecking"));
     }
 
     // 고른 언어의 팩 하나만 확인한다 — 다른 언어를 쓰게 되면 그때 설치를 안내한다
@@ -245,7 +254,7 @@ public partial class OnboardingWindow : Window
             Logger.Info("Preflight", $"Language pack status changed — lang={lang}, installed={installed}");
         _packInstalled = installed;
 
-        UpdateInstallStatusUI(installed, installed ? "설치 확인됨" : "설치 대기 중");
+        UpdateInstallStatusUI(installed, L.T(installed ? "Onboarding.PackInstalled" : "Onboarding.PackWaiting"));
     }
 
     private void UpdateInstallStatusUI(bool installed, string status)

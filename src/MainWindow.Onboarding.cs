@@ -1,4 +1,5 @@
 using AlctClient.Core;
+using AlctClient.Utils;
 using AlctClient.Views.Windows;
 
 namespace AlctClient;
@@ -12,9 +13,10 @@ public partial class MainWindow
         var onboarding = new OnboardingWindow(
             _userSettings.CaptureHotkeyModifiers, _userSettings.CaptureHotkeyVKey,
             _userSettings.InputHotkeyModifiers,   _userSettings.InputHotkeyVKey,
-            _userSettings.SourceLang);
+            _userSettings.SourceLang, _userSettings.EffectiveUserLang);
 
         onboarding.ApiKeysRegistered  += OnOnboardingApiKeysRegistered;
+        onboarding.UiLanguageSelected += locale => OnOnboardingUiLanguageSelected(onboarding, locale);
         onboarding.SourceLangSelected += OnOnboardingSourceLangSelected;
         onboarding.OnboardingCompleted += OnOnboardingReachedDone;
 
@@ -26,17 +28,33 @@ public partial class MainWindow
 
     private void OnOnboardingReachedDone()
     {
-        _userSettings.OnboardingComplete = true;
+        _userSettings.CompleteOnboarding();
         UserSettingsService.Save(_userSettings);
+    }
+
+    private void OnOnboardingUiLanguageSelected(OnboardingWindow onboarding, string locale)
+    {
+        _userSettings.ChooseUiLanguage(locale);
+        UserSettingsService.Save(_userSettings);
+        L.SetLocale(locale);
+        SyncSettingsLanguages();
+        onboarding.SetLanguages(_userSettings.SourceLang, _userSettings.EffectiveUserLang);
     }
 
     private void OnOnboardingSourceLangSelected(string lang)
     {
         _userSettings.SourceLang = lang;
         UserSettingsService.Save(_userSettings);
-        // 화면만 맞춘다 — 변경 처리까지 하면 설치 안내용으로 띄운 라이브 캡션을 재시작해 숨겨버린다
+        SyncSettingsLanguages();
+    }
+
+    // 설정 창의 화면만 맞춘다 — 변경 처리까지 하면 설치 안내용으로 띄운 라이브 캡션을 재시작해 숨겨버린다
+    private void SyncSettingsLanguages()
+    {
         _updatingLang = true;
-        _settings.SetSourceLang(lang);
+        _settings.SetSourceLang(_userSettings.SourceLang);
+        _settings.SetUserLang(_userSettings.EffectiveUserLang);
+        _settings.SetUiLanguage(_userSettings.EffectiveUiLanguage);
         _updatingLang = false;
     }
 

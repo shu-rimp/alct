@@ -270,7 +270,7 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         if (reason.Contains("quota", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("exhausted", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("RESOURCE_EXHAUSTED", StringComparison.OrdinalIgnoreCase))
-            return new TranslationRateLimitException("[Gemini Live] 번역 한도를 소진했어요.", DateTime.UtcNow.AddSeconds(60));
+            return new TranslationRateLimitException("Gemini Live", QuotaKind.Minute, DateTime.UtcNow.AddSeconds(60));
         return new WebSocketException($"Gemini Live closed: {result.CloseStatus} {reason}");
     }
 

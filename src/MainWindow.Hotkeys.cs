@@ -39,14 +39,14 @@ public partial class MainWindow
     }
 
     internal void RebindCaptureHotkey() => RebindHotkey(
-        "텍스트 번역",
+        L.T("Common.TextTranslation"),
         _userSettings.CaptureHotkeyModifiers, _userSettings.CaptureHotkeyVKey,
         _userSettings.InputHotkeyModifiers,   _userSettings.InputHotkeyVKey,
         (mods, vkey) => { _userSettings.CaptureHotkeyModifiers = mods; _userSettings.CaptureHotkeyVKey = vkey; },
         _settings.SetCaptureHotkeyLabel);
 
     internal void RebindInputHotkey() => RebindHotkey(
-        "입력 번역",
+        L.T("Common.InputTranslation"),
         _userSettings.InputHotkeyModifiers,   _userSettings.InputHotkeyVKey,
         _userSettings.CaptureHotkeyModifiers, _userSettings.CaptureHotkeyVKey,
         (mods, vkey) => { _userSettings.InputHotkeyModifiers = mods; _userSettings.InputHotkeyVKey = vkey; },
@@ -112,7 +112,7 @@ public partial class MainWindow
                 // 캡처 실패(GDI 미지원) 또는 OCR 추론/모델 로드 실패 — 안내만, 상세는 로그로.
                 if (!_screenCaptureLogged) { _screenCaptureLogged = true; Logger.Info("Preflight", "Screen capture: GDI unavailable"); }
                 Logger.Error("OcrCapture", ex);
-                _overlay.ShowNotice("텍스트 번역 중 문제가 발생했어요. 잠시 후 다시 시도해주세요.");
+                _overlay.ShowNotice(L.T("Notice.TextFailed"));
             }
             finally { _ocrLock.Release(); }
         });
@@ -130,14 +130,14 @@ public partial class MainWindow
         var text = ClipboardHelper.TryGetText();
         if (string.IsNullOrWhiteSpace(text))
         {
-            _inputOverlay.ShowNotice("문장을 복사한 뒤 다시 눌러주세요.");
+            _inputOverlay.ShowNotice(L.T("Notice.CopyFirst"));
             return;
         }
 
         // 복사를 깜빡하고 핫키만 누를경우: 직전 번역 텍스트와 비교.
         if (text == _lastInputTranslation)
         {
-            _inputOverlay.ShowNotice("새 문장을 복사한 뒤 다시 눌러주세요.");
+            _inputOverlay.ShowNotice(L.T("Notice.CopyNew"));
             return;
         }
 
@@ -145,14 +145,14 @@ public partial class MainWindow
         var trimmed = text.Trim();
         if (trimmed.Length > MAX_INPUT_CHARS)
         {
-            _inputOverlay.ShowNotice($"{MAX_INPUT_CHARS}자 이하만 번역할 수 있어요.");
+            _inputOverlay.ShowNotice(L.T("Notice.TooLong", MAX_INPUT_CHARS));
             return;
         }
 
         var userLang = _userSettings.EffectiveUserLang;
         if (_userSettings.SourceLang == userLang)
         {
-            _inputOverlay.ShowNotice("상대 언어와 내 언어가 같아요. 설정에서 바꿔주세요.");
+            _inputOverlay.ShowNotice(L.T("Notice.SameLang"));
             return;
         }
 
@@ -180,12 +180,12 @@ public partial class MainWindow
             catch (TranslationTimeoutException ex)
             {
                 Logger.Info("InputTranslation", $"Translation timed out: {ex.Message}");
-                _inputOverlay.ShowNotice(TIMEOUT_NOTICE);
+                _inputOverlay.ShowNotice(L.T("Notice.Timeout"));
             }
             catch (Exception ex)
             {
                 Logger.Error("InputTranslation", ex);
-                _inputOverlay.ShowNotice("번역에 실패했어요. 잠시 후 다시 시도해주세요.");
+                _inputOverlay.ShowNotice(L.T("Notice.Failed"));
             }
         });
     }

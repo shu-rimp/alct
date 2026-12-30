@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
 {
     public event Action<string>? SourceLangChanged;
     public event Action<string>? UserLangChanged;
+    public event Action<string>? UiLanguageChanged;
     public event Action<bool>? CaptionModeChanged;
     public event Action<string>? DeepLApiKeyChanged;
     public event Action<string>? GeminiApiKeyChanged;
@@ -47,7 +48,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    public string UserLang => (UserLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? UserSettings.DEFAULT_USER_LANG;
+    public string UserLang => (UserLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "ko-KR";
 
     public string DeepLApiKey => _deepLApiKey;
     public string MyMemoryEmail => _myMemoryEmail;
@@ -68,6 +69,7 @@ public partial class SettingsWindow : Window
     {
         SetWindowIcon();
         LoadMonitors();
+        L.LocaleChanged += RefreshTexts;
         _ = LoadWordmarkAsync();
     }
 
@@ -88,6 +90,15 @@ public partial class SettingsWindow : Window
         if (image is not null) WordmarkImage.Source = image;
     }
 
+    // 코드에서 만든 문구를 새 언어로 다시 만든다
+    private void RefreshTexts()
+    {
+        var selected = MonitorCombo.SelectedIndex;
+        LoadMonitors();
+        SetMonitorIndex(selected);
+        UpdateLanguageWarning();
+    }
+
     private void LoadMonitors()
     {
         _suppressMonitorEvent = true;
@@ -99,8 +110,8 @@ public partial class SettingsWindow : Window
         for (int i = 0; i < screens.Length; i++)
         {
             var s = screens[i];
-            var label = $"모니터{i + 1}: ({s.Bounds.Width}×{s.Bounds.Height})" +
-                        (s.Primary ? " (기본)" : "");
+            var label = L.T("Settings.MonitorItem", i + 1, s.Bounds.Width, s.Bounds.Height) +
+                        (s.Primary ? " " + L.T("Settings.MonitorPrimary") : "");
             MonitorCombo.Items.Add(new ComboBoxItem { Content = label });
         }
         if (MonitorCombo.Items.Count > 0)
@@ -132,6 +143,7 @@ public partial class SettingsWindow : Window
 
     public void SetSourceLang(string lang) => SelectByTag(SourceLangCombo, lang);
     public void SetUserLang(string lang)   => SelectByTag(UserLangCombo, lang);
+    public void SetUiLanguage(string locale) => SelectByTag(UiLangCombo, locale);
 
     private static void SelectByTag(WpfComboBox combo, string tag)
     {
@@ -153,7 +165,7 @@ public partial class SettingsWindow : Window
         if (!supported)
         {
             CaptionMonitorToggle.IsChecked = false;
-            VoiceHintText.Text = "실시간 음성 번역 기능은 Windows 11 22H2 이상 버전에서 지원돼요";
+            VoiceHintText.SetResourceReference(TextBlock.TextProperty, "Settings.VoiceUnsupported");
             VoiceHintText.Foreground = (System.Windows.Media.SolidColorBrush)FindResource("TextWarnBrush");
         }
     }
@@ -253,13 +265,18 @@ public partial class SettingsWindow : Window
         UpdateLanguageWarning();
     }
 
+    private void OnUiLangChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if ((UiLangCombo.SelectedItem as ComboBoxItem)?.Tag is string locale) UiLanguageChanged?.Invoke(locale);
+    }
+
     private void UpdateLanguageWarning()
     {
         if (UserLangCombo is null || LanguageWarning is null) return;  // XAML 로드 중
 
         var warning =
-            SourceLang == UserLang ? "⚠️ 두 언어가 같아서 번역할 내용이 없어요."
-            : SourceLang == "ko-KR" && !_ocrSupportsKorean ? "⚠️ 이 PC에서는 화면의 한국어를 읽을 수 없어요. Windows 캡처 도구를 업데이트한 뒤 앱을 다시 켜주세요."
+            SourceLang == UserLang ? L.T("Settings.SameLangWarning")
+            : SourceLang == "ko-KR" && !_ocrSupportsKorean ? L.T("Settings.KoreanOcrWarning")
             : null;
         LanguageWarning.Text = warning ?? "";
         LanguageWarning.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;

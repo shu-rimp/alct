@@ -8,6 +8,8 @@
                 <ui:ThemesDictionary Theme="Dark"/>
                 <ui:ControlsDictionary/>
                 <ResourceDictionary Source="Themes/Colors.xaml"/>
+                <!-- UI 문구: 영어를 밑에 깔고 L.SetLocale이 고른 언어를 위에 얹는다 -->
+                <ResourceDictionary Source="Locales/Strings.en.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

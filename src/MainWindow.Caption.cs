@@ -15,8 +15,6 @@ public partial class MainWindow
     // VoiceTranslationOverlay의 AUTO_HIDE_MAX_HOLD_MS보다 짧아야 대기열이 버려지기 전에 짝이 채워진다.
     private const int VOICE_TRANSLATE_BUDGET_MS = 25000;
 
-    private const string TIMEOUT_NOTICE = "번역 응답이 늦어 중단했어요. 다시 시도해주세요.";  // 채팅·입력 번역이 공유
-
     private readonly CaptionMonitorService _captionMonitor = new();
     private readonly SemaphoreSlim _captionLock = new(1, 1);
     private readonly SemaphoreSlim _translateQueue = new(1, 1);
@@ -32,7 +30,7 @@ public partial class MainWindow
             {
                 if (regions.Count == 0)
                 {
-                    _overlay.ShowNotice("번역할 텍스트를 찾지 못했어요.");
+                    _overlay.ShowNotice(L.T("Notice.NoText"));
                     return;
                 }
                 var sourceLang = Dispatcher.Invoke(() => _settings.SourceLang);
@@ -40,7 +38,7 @@ public partial class MainWindow
                     _translation.TextService, regions.Select(r => r.Text).ToList(), sourceLang, _userSettings.EffectiveUserLang);
                 if (lines.Count == 0)
                 {
-                    _overlay.ShowNotice("번역할 내용이 없어요.");  // 모두 이미 내 언어이거나 숫자·기호뿐
+                    _overlay.ShowNotice(L.T("Notice.NothingToTranslate"));  // 모두 이미 내 언어이거나 숫자·기호뿐
                     return;
                 }
 
@@ -62,12 +60,12 @@ public partial class MainWindow
             catch (TranslationTimeoutException ex)
             {
                 Logger.Info("OcrTranslation", $"Translation timed out: {ex.Message}");
-                _overlay.ShowNotice(TIMEOUT_NOTICE);
+                _overlay.ShowNotice(L.T("Notice.Timeout"));
             }
             catch (Exception ex)
             {
                 Logger.Error("OcrTranslation", ex);
-                _overlay.ShowNotice("번역에 실패했어요. 잠시 후 다시 시도해주세요."); // 빈 화면 대신 안내
+                _overlay.ShowNotice(L.T("Notice.Failed")); // 빈 화면 대신 안내
             }
             finally { _overlay.HideLoading(); } // 성공/안내 시엔 이미 스피너가 꺼졌고, 그 외 잔여 스피너만 정리
         };
@@ -153,10 +151,13 @@ public partial class MainWindow
     }
 
     // 한도 초과 안내 문구 — 음성/채팅/입력 번역이 공유. 재개 시각이 사실상 없는(영구 소진) 경우 사유만, 그 외엔 재개 시각 안내
-    private static string FormatQuotaNotice(TranslationRateLimitException ex) =>
-        ex.RetryAtUtc - DateTime.UtcNow > TimeSpan.FromDays(30)
-            ? ex.Message  // 재개 시각이 없는 영구 소진 — 사유만
-            : $"{ex.Message} — {ex.RetryAtUtc.ToLocalTime():HH:mm} 이후 다시 사용할 수 있어요.";
+    private static string FormatQuotaNotice(TranslationRateLimitException ex)
+    {
+        var reason = $"[{ex.Engine}] {L.T("Quota." + ex.Kind)}";
+        return ex.RetryAtUtc - DateTime.UtcNow > TimeSpan.FromDays(30)
+            ? reason
+            : $"{reason} {L.T("Quota.RetryAt", ex.RetryAtUtc.ToLocalTime().ToString("HH:mm"))}";
+    }
 
     // 직전 발화들을 컨텍스트 문자열로 반환하고 현재 발화를 버퍼에 추가
     // 짧고 맥락 없는 게임 대화의 번역 정확도를 높이기 위한 롤링 컨텍스트
@@ -276,9 +277,9 @@ public partial class MainWindow
     {
         ResetCaptionToggles();
         await HandleCaptionModeChangedAsync(false);
-        const string message = "이 언어의 언어팩이 없어 음성 번역을 껐어요.";
-        if (fromQuickOverlay) _inputOverlay.ShowNotice(message + " 설정에서 다시 켜면 설치할 수 있어요.");
-        else WpfMessageBox.Show(_settings, message + "\n음성 번역을 다시 켜면 설치 방법을 안내해드려요.", "ALCT");
+        var message = L.T("App.PackMissing");
+        if (fromQuickOverlay) _inputOverlay.ShowNotice($"{message} {L.T("App.PackMissingQuick")}");
+        else WpfMessageBox.Show(_settings, $"{message}\n{L.T("App.PackMissingSettings")}", "ALCT");
     }
 
     // 두 창의 음성 번역 토글을 끔으로 되돌린다 (변경 이벤트는 처리하지 않음)
@@ -303,7 +304,7 @@ public partial class MainWindow
             if (fromQuickOverlay)
             {
                 ResetCaptionToggles();
-                _inputOverlay.ShowNotice("먼저 언어팩 설치가 필요해요. 설정에서 설치해주세요.");
+                _inputOverlay.ShowNotice(L.T("App.PackNeeded"));
                 return;
             }
 

@@ -39,11 +39,16 @@ public enum TranslationEngine { MyMemory, DeepL, Gemini, Langbly, GeminiLive }
 // 번역 엔진의 사용량/속도 제한 초과. RetryAtUtc는 재개 가능 시각(엔진이 응답에서 산출, 폴백 포함)
 public sealed class TranslationRateLimitException : Exception
 {
+    public string Engine { get; }
+    public QuotaKind Kind { get; }
     public DateTime RetryAtUtc { get; }
 
-    public TranslationRateLimitException(string message, DateTime retryAtUtc) : base(message)
-        => RetryAtUtc = retryAtUtc;
+    public TranslationRateLimitException(string engine, QuotaKind kind, DateTime retryAtUtc)
+        : base($"[{engine}] {kind} quota reached") => (Engine, Kind, RetryAtUtc) = (engine, kind, retryAtUtc);
 }
+
+// 한도의 종류 — 안내 문구는 표시할 때 UI 언어로 만든다("Quota." + 이름)
+public enum QuotaKind { Daily, Minute, Exhausted }
 
 // 번역 엔진이 제한 시간 안에 응답하지 않음
 public sealed class TranslationTimeoutException(int timeoutMs) : Exception($"No response in {timeoutMs}ms");

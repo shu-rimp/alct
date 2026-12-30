@@ -158,13 +158,13 @@ public sealed class GeminiTranslationService : ITranslationService
     private static TranslationRateLimitException RateLimitException(string body)
     {
         if (Regex.IsMatch(body, "PerDay", RegexOptions.IgnoreCase))
-            return new TranslationRateLimitException("[Gemini] 일일 번역 한도를 소진했어요.", NextPacificMidnightUtc());
+            return new TranslationRateLimitException("Gemini", QuotaKind.Daily, NextPacificMidnightUtc());
 
         var delay = Regex.Match(body, @"""retryDelay""\s*:\s*""(\d+(?:\.\d+)?)s""");
         var retryAt = delay.Success
             ? DateTime.UtcNow.AddSeconds(double.Parse(delay.Groups[1].Value, CultureInfo.InvariantCulture))
             : DateTime.UtcNow.AddSeconds(60);  // retryDelay 누락 시 분당 윈도우만큼 폴백
-        return new TranslationRateLimitException("[Gemini] 분당 번역 한도를 소진했어요.", retryAt);
+        return new TranslationRateLimitException("Gemini", QuotaKind.Minute, retryAt);
     }
 
     private static DateTime NextPacificMidnightUtc()

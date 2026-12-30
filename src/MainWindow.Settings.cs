@@ -47,9 +47,18 @@ public partial class MainWindow
         // 번역 엔진에만 영향을 주므로 라이브 캡션은 건드리지 않는다
         _settings.UserLangChanged += lang =>
         {
+            if (_updatingLang) return;
             _userSettings.UserLang = lang;
             UserSettingsService.Save(_userSettings);
             _lastInputTranslation = null;
+        };
+
+        _settings.UiLanguageChanged += locale =>
+        {
+            if (_updatingLang) return;
+            _userSettings.UiLanguage = locale;
+            UserSettingsService.Save(_userSettings);
+            L.SetLocale(locale);
         };
 
         _langOverlay.CaptionModeChanged += async enabled =>

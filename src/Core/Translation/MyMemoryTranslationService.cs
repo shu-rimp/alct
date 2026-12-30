@@ -174,7 +174,7 @@ public sealed class MyMemoryTranslationService : ITranslationService
 
     // MyMemory는 일일 한도뿐 — 재개 시각은 본문에서 파싱, 없으면 1시간 뒤로 보수적 폴백
     private static TranslationRateLimitException QuotaException(string body) =>
-        new("[MyMemory] 일일 번역 한도를 소진했어요.", ParseNextAvailable(body) ?? DateTime.UtcNow.AddHours(1));
+        new("MyMemory", QuotaKind.Daily, ParseNextAvailable(body) ?? DateTime.UtcNow.AddHours(1));
 
     // "...NEXT AVAILABLE IN 07 HOURS 12 MINUTES..." → 지금부터 그만큼 뒤의 UTC 시각. 없으면 null
     private static DateTime? ParseNextAvailable(string? body)

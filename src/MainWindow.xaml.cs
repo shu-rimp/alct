@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         _settings.SetMyMemoryEmail(myMemoryEmail);
         _settings.SetSourceLang(_userSettings.SourceLang);
         _settings.SetUserLang(_userSettings.EffectiveUserLang);
+        _settings.SetUiLanguage(_userSettings.EffectiveUiLanguage);
         _settings.SetCaptionMode(_userSettings.CaptionModeEnabled);
         _settings.SetVoiceEngine(voiceEngine);
         _settings.SetTextEngine(textEngine);
