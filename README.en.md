@@ -4,7 +4,7 @@
   <img src="src/assets/alct.png" alt="ALCT" width="120" />
 </p>
 <p align="center">
-  <a href="README.md">한국어</a> | <b>English</b>
+  <a href="README.md">한국어</a> | <b>English</b> | <a href="README.ja.md">日本語</a> | <a href="README.zh.md">简体中文</a>
 </p>
 
 <p align="center">
