@@ -17,7 +17,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
-  contents: read
+  contents: write   # 배포 번호로 쓸 커밋을 만드는 데 필요하다 (아래 deployment 단계)
   pages: write
   id-token: write
 
@@ -87,16 +87,27 @@ jobs:
 
       # actions/deploy-pages는 커밋 SHA를 배포 버전으로 쓴다. 릴리스 때는 main 푸시와 같은 커밋을 두 번 배포하게 되는데,
       # 두 번째는 성공으로 끝나면서 내용은 바뀌지 않아 v0.1.1 업데이트 알림이 나가지 않았다. 그래서 실행마다 다른 버전으로 직접 배포한다.
+      # 버전은 실제로 있는 커밋의 SHA여야 한다(다른 문자열은 404). 내용이 같은 커밋을 새로 만들어 쓰며, 어느 브랜치에도 붙이지 않는다.
+      # https://github.com/actions/deploy-pages/issues/383
       - id: deployment
         uses: actions/github-script@v7
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.artifact_id }}
         with:
           script: |
+            const run = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            const { data: head } = await github.rest.git.getCommit({ ...context.repo, commit_sha: context.sha });
+            const { data: marker } = await github.rest.git.createCommit({
+              ...context.repo,
+              message: `Pages deployment ${run}`,
+              tree: head.tree.sha,
+              parents: [context.sha],
+            });
+            core.info(`Deploying ${context.sha} as ${marker.sha}`);
             const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
               ...context.repo,
               artifact_id: Number(process.env.ARTIFACT_ID),
-              pages_build_version: `${context.sha}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,
+              pages_build_version: marker.sha,
               oidc_token: await core.getIDToken(),
             });
             core.setOutput('page_url', deployment.page_url);
