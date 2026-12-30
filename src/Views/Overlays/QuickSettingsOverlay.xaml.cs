@@ -1,3 +1,4 @@
+using AlctClient.Core;
 using AlctClient.Utils;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -160,6 +161,23 @@ public partial class QuickSettingsOverlay : Window
         _suppressEvents = true;
         BtnCaption.IsChecked = enabled;
         _suppressEvents = false;
+    }
+
+    // 자동 감지가 PC 소리를 보내고 있는지. 게임 중에도 알 수 있게 접힌 상태에서는 점으로, 펼치면 글로 보여준다
+    public void SetAutoCaptionStatus(AutoCaptionStatus status)
+    {
+        var (brush, text, tip) = status switch
+        {
+            AutoCaptionStatus.Sending  => ("TextDangerBrush", "AutoStatus.Sending", "AutoStatus.SendingTip"),
+            AutoCaptionStatus.Retrying => ("TextWarnBrush", "AutoStatus.Retrying", "AutoStatus.RetryingTip"),
+            AutoCaptionStatus.NeedKey  => ("TextWarnBrush", "AutoStatus.NeedKey", "Source.NoKey"),
+            _                          => ("", "", ""),
+        };
+        AutoStatusDot.Visibility = AutoStatusText.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
+        if (text == "") return;
+        AutoStatusDot.Fill = AutoStatusText.Foreground = (WpfBrushBase)FindResource(brush);
+        AutoStatusDot.SetResourceReference(ToolTipProperty, tip);
+        AutoStatusText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, text);
     }
 
     private static readonly DoubleAnimation BusySpinAnimation =

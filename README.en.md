@@ -91,7 +91,12 @@ ALCT provides three features.
 
 Enable the `Live voice translation` toggle and it automatically generates subtitles in your language whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
 
-> This feature uses **Windows 11 Live Captions**, so it's only available on **Windows 11 22H2 or later**.
+There are two ways to recognize speech.
+
+- **Choose a language (default)** — recognizes one language at a time on your PC with **Windows 11 Live Captions**. Requires **Windows 11 22H2 or later** and a speech pack.
+- **Auto-detect languages (experimental)** — recognizes English, Japanese, Korean and Chinese on its own. Requires a Gemini API key; no speech pack needed.
+
+> ⚠️ With auto-detect, **all sound playing on this PC** is sent to Google Gemini with your own API key while voice translation is on. See the [Privacy Policy](PRIVACY.md#4-voice-translation) for details.
 
 <img src="https://github.com/user-attachments/assets/ca5178f4-59cf-4c02-af7e-37e74c02474d" alt="Voice translation demo" width="640" />
 
@@ -128,6 +133,7 @@ Download the latest **`ALCT.exe`** from the [Releases page](https://github.com/s
 
 ```
 Voice:  Windows Live Captions → UI Automation polling → translation API → subtitle overlay
+        (auto-detect) PC sound → Gemini transcription → language guess per sentence → Gemini Live translation → subtitle overlay
 text:   hotkey → screen capture → on-device OCR → translation API → overlay
 Input:  clipboard (your language) → translation API → clipboard (translated) → you paste
 ```

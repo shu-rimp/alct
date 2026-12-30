@@ -390,6 +390,10 @@
                                     </ComboBox>
                                 </StackPanel>
                             </StackPanel>
+                            <TextBlock x:Name="AutoLangsHint" Visibility="Collapsed"
+                                       Text="{DynamicResource Settings.AutoLangsHint}"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             <TextBlock x:Name="LanguageWarning" Visibility="Collapsed"
                                        Foreground="{StaticResource TextWarnBrush}"
                                        FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -490,9 +494,9 @@
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    FontSize="13" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="VoiceHintText"
-                                                   Text="{DynamicResource Settings.VoiceRequirement}"
-                                                   Foreground="{StaticResource TextMutedBrush}"
-                                                   FontSize="11" Margin="0,2,0,0"/>
+                                                   Visibility="Collapsed"
+                                                   Foreground="{StaticResource TextWarnBrush}"
+                                                   FontSize="11" TextWrapping="Wrap" Margin="0,2,8,0"/>
                                     </StackPanel>
                                     <ui:ToggleSwitch x:Name="CaptionMonitorToggle"
                                                      Grid.Column="1"
@@ -501,7 +505,44 @@
                                                      Checked="OnCaptionModeChanged"
                                                      Unchecked="OnCaptionModeChanged"/>
                                 </Grid>
-                                <Grid>
+
+                                <!-- 말을 알아듣는 방식 -->
+                                <RadioButton x:Name="RadioSourceManual" GroupName="VoiceSource" Margin="0,2,0,0"
+                                             VerticalContentAlignment="Top" Checked="OnVoiceSourceChecked">
+                                    <StackPanel Margin="4,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Source.Manual}" FontSize="13" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{DynamicResource Source.ManualDesc}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="RadioSourceAuto" GroupName="VoiceSource" Margin="0,10,0,0"
+                                             VerticalContentAlignment="Top" Checked="OnVoiceSourceChecked">
+                                    <StackPanel Margin="4,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Source.Auto}" FontSize="13" VerticalAlignment="Center"/>
+                                            <Border Background="{StaticResource ComboBgBrush}"
+                                                    BorderBrush="{StaticResource CardBorderAccentBrush}"
+                                                    BorderThickness="1" CornerRadius="4"
+                                                    Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource Source.AutoBadge}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{DynamicResource Source.AutoDesc}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <DockPanel x:Name="AutoKeyWarning" Visibility="Collapsed" Margin="0,10,0,0">
+                                    <Button DockPanel.Dock="Right" Content="{DynamicResource Source.EnterKey}"
+                                            Style="{StaticResource GearButton}" Margin="8,0,0,0"
+                                            VerticalAlignment="Center" Click="OnEnterGeminiKey"/>
+                                    <TextBlock Text="{DynamicResource Source.NoKey}"
+                                               Foreground="{StaticResource TextWarnBrush}"
+                                               FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <Grid Margin="0,14,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="175"/>
@@ -510,6 +551,11 @@
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                FontSize="13" VerticalAlignment="Top"
                                                Margin="0,9,0,0"/>
+                                    <!-- 자동 감지 중에는 엔진이 고정이라 고르는 대신 이름만 보여준다 -->
+                                    <TextBlock x:Name="VoiceEngineFixed" Grid.Column="1" Visibility="Collapsed"
+                                               Text="{DynamicResource Source.EngineFixed}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="13" Margin="0,9,0,0"/>
                                     <ComboBox x:Name="VoiceEngineCombo"
                                               Grid.Column="1"
                                               Style="{StaticResource DarkComboBox}"

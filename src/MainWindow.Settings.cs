@@ -36,6 +36,8 @@ public partial class MainWindow
             await HandleCaptionModeChangedAsync(enabled);
         };
 
+        _settings.AutoDetectChanged += async auto => await HandleAutoDetectChangedAsync(auto);
+
         _langOverlay.LanguageChanged += async lang =>
         {
             _updatingLang = true;
@@ -117,10 +119,11 @@ public partial class MainWindow
             SaveAppSetting("DeepLApiKey", key);
         };
 
-        _settings.GeminiApiKeyChanged += key =>
+        _settings.GeminiApiKeyChanged += async key =>
         {
             _translation.UpdateCredential(TranslationEngine.Gemini, key);
             SaveAppSetting("GeminiApiKey", key);
+            if (_userSettings.AutoDetectVoice) await SyncCaptionsAsync();  // 새 키로 다시 연결하거나, 키를 지웠으면 멈춘다
         };
 
         _settings.LangblyApiKeyChanged += key =>
@@ -137,7 +140,7 @@ public partial class MainWindow
 
         _settings.VoiceEngineChanged += engine =>
         {
-            _translation.SetVoiceEngine(engine);
+            if (!_userSettings.AutoDetectVoice) _translation.SetVoiceEngine(engine);
             SaveAppSetting("VoiceTranslationEngine", engine.ToString());
         };
 

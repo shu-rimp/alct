@@ -15,6 +15,7 @@ public partial class SettingsWindow : Window
     public event Action<string>? UserLangChanged;
     public event Action<string>? UiLanguageChanged;
     public event Action<bool>? CaptionModeChanged;
+    public event Action<bool>? AutoDetectChanged;
     public event Action<string>? DeepLApiKeyChanged;
     public event Action<string>? GeminiApiKeyChanged;
     public event Action<string>? LangblyApiKeyChanged;
@@ -32,6 +33,10 @@ public partial class SettingsWindow : Window
 
     private bool _allowClose;
     private bool _ocrSupportsKorean = true;  // 엔진 로드가 끝나면 갱신된다
+    private bool _liveCaptionsSupported = true;
+    private bool _autoDetect;
+    private AutoCaptionStatus _autoStatus;
+    private bool _suppressSourceEvent;
     private bool _suppressMonitorEvent;
     private bool _suppressChatHideEvent;
     private string _deepLApiKey   = string.Empty;
@@ -159,15 +164,47 @@ public partial class SettingsWindow : Window
 
     public void SetCaptionMode(bool enabled) => CaptionMonitorToggle.IsChecked = enabled;
 
-    public void SetVoiceSupported(bool supported)
+    // Live Captions가 없는 Windows에서도 자동 감지로는 음성 번역을 쓸 수 있다
+    public void SetLiveCaptionsSupported(bool supported)
     {
-        CaptionMonitorToggle.IsEnabled = supported;
-        if (!supported)
+        _liveCaptionsSupported = supported;
+        UpdateVoiceCard();
+        if (!CaptionMonitorToggle.IsEnabled) CaptionMonitorToggle.IsChecked = false;
+    }
+
+    public void SetAutoDetect(bool autoDetect)
+    {
+        _autoDetect = autoDetect;
+        _suppressSourceEvent = true;
+        (autoDetect ? RadioSourceAuto : RadioSourceManual).IsChecked = true;
+        _suppressSourceEvent = false;
+        UpdateVoiceCard();
+        UpdateApiKeyWarnings();
+    }
+
+    public void SetAutoCaptionStatus(AutoCaptionStatus status)
+    {
+        _autoStatus = status;
+        UpdateVoiceCard();
+    }
+
+    private void UpdateVoiceCard()
+    {
+        RadioSourceManual.IsEnabled = _liveCaptionsSupported;
+        CaptionMonitorToggle.IsEnabled = _liveCaptionsSupported || _autoDetect;
+        VoiceEngineCombo.Visibility = _autoDetect ? Visibility.Collapsed : Visibility.Visible;
+        VoiceEngineFixed.Visibility = _autoDetect ? Visibility.Visible : Visibility.Collapsed;
+        AutoLangsHint.Visibility    = _autoDetect ? Visibility.Visible : Visibility.Collapsed;
+
+        // 키가 없다는 안내는 고르는 곳 바로 아래에 따로 있다
+        var hint = !_autoDetect && !_liveCaptionsSupported ? "Settings.VoiceUnsupported" : _autoStatus switch
         {
-            CaptionMonitorToggle.IsChecked = false;
-            VoiceHintText.SetResourceReference(TextBlock.TextProperty, "Settings.VoiceUnsupported");
-            VoiceHintText.Foreground = (System.Windows.Media.SolidColorBrush)FindResource("TextWarnBrush");
-        }
+            AutoCaptionStatus.Sending  => "AutoStatus.SendingTip",
+            AutoCaptionStatus.Retrying => "AutoStatus.RetryingTip",
+            _                          => null,
+        };
+        VoiceHintText.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
+        if (hint is not null) VoiceHintText.SetResourceReference(TextBlock.TextProperty, hint);
     }
 
     public void SetShowLanguageOverlay(bool show) => ShowLangOverlayToggle.IsChecked = show;
@@ -297,11 +334,36 @@ public partial class SettingsWindow : Window
     private void OnCaptionModeChanged(object sender, RoutedEventArgs e)
         => CaptionModeChanged?.Invoke(CaptionMonitorToggle.IsChecked == true);
 
+    private void OnVoiceSourceChecked(object sender, RoutedEventArgs e)
+    {
+        if (_suppressSourceEvent) return;
+        bool auto = sender == RadioSourceAuto;
+        if (auto == _autoDetect) return;
+        if (!auto)
+        {
+            SetAutoDetect(false);
+            AutoDetectChanged?.Invoke(false);
+            return;
+        }
+
+        bool needsKey = string.IsNullOrEmpty(_geminiApiKey);
+        if (new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true)
+        {
+            SetAutoDetect(false);  // 동의하지 않으면 원래 방식으로 되돌린다
+            return;
+        }
+        SetAutoDetect(true);
+        AutoDetectChanged?.Invoke(true);
+        if (needsKey) NavigateToApiConfig(TranslationEngine.Gemini);
+    }
+
+    private void OnEnterGeminiKey(object sender, RoutedEventArgs e) => NavigateToApiConfig(TranslationEngine.Gemini);
+
     private void OnApiSettingsClick(object sender, RoutedEventArgs e) => NavigateToApiConfig();
 
-    public void NavigateToApiConfig()
+    public void NavigateToApiConfig(TranslationEngine initialEngine = TranslationEngine.MyMemory)
     {
-        var dialog = new ApiConfigModal(_deepLApiKey, _geminiApiKey, _langblyApiKey, _myMemoryEmail) { Owner = this };
+        var dialog = new ApiConfigModal(_deepLApiKey, _geminiApiKey, _langblyApiKey, _myMemoryEmail, initialEngine) { Owner = this };
         if (dialog.ShowDialog() == true)
         {
             if (_deepLApiKey != dialog.DeepLApiKey)
@@ -332,6 +394,9 @@ public partial class SettingsWindow : Window
     {
         if (TextApiKeyWarning is null || VoiceApiKeyWarning is null || VoiceGeminiNote is null) return;
 
+        AutoKeyWarning.Visibility = _autoDetect && string.IsNullOrEmpty(_geminiApiKey)
+            ? Visibility.Visible : Visibility.Collapsed;
+
         TextApiKeyWarning.Visibility = SelectedTextEngine switch
         {
             TranslationEngine.DeepL   when string.IsNullOrEmpty(_deepLApiKey)   => Visibility.Visible,
@@ -348,9 +413,10 @@ public partial class SettingsWindow : Window
             TranslationEngine.Langbly    when string.IsNullOrEmpty(_langblyApiKey) => Visibility.Visible,
             _ => Visibility.Collapsed,
         };
+        if (_autoDetect) VoiceApiKeyWarning.Visibility = Visibility.Collapsed;  // 고른 엔진을 쓰지 않는 동안
 
         // Gemini는 음성에 쓰면 한도 소진/지연 우려가 있어 엔진 선택과 무관하게(키 유무 상관없이) 안내
-        VoiceGeminiNote.Visibility = SelectedVoiceEngine == TranslationEngine.Gemini
+        VoiceGeminiNote.Visibility = !_autoDetect && SelectedVoiceEngine == TranslationEngine.Gemini
             ? Visibility.Visible : Visibility.Collapsed;
     }
 

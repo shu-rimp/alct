@@ -1,8 +1,6 @@
 using AlctClient.Core;
 using AlctClient.Utils;
 using AlctClient.Views.Windows;
-using System.Diagnostics;
-using System.Management;
 using System.Windows.Threading;
 
 namespace AlctClient;
@@ -15,11 +13,12 @@ public partial class MainWindow
     // VoiceTranslationOverlay의 AUTO_HIDE_MAX_HOLD_MS보다 짧아야 대기열이 버려지기 전에 짝이 채워진다.
     private const int VOICE_TRANSLATE_BUDGET_MS = 25000;
 
-    private readonly CaptionMonitorService _captionMonitor = new();
-    private readonly SemaphoreSlim _captionLock = new(1, 1);
+    private readonly AutoCaptionSource _autoCaption = new();
+    private readonly CaptionService _captions;
     private readonly SemaphoreSlim _translateQueue = new(1, 1);
     private readonly Queue<string> _captionContext = new();
-    private ManagementEventWatcher? _liveCaptionsWatcher;
+    private bool _liveCaptionsSupported;
+    private volatile bool _autoCaptionRetrying;
 
     private void InitOcrHandler()
     {
@@ -73,16 +72,26 @@ public partial class MainWindow
 
     private void InitVoiceHandler()
     {
-        _captionMonitor.CaptionUpdating += delta =>
+        _captions.CaptionUpdating += delta =>
             _voiceOverlay.ShowPending(delta);
+        _captions.ModeChanged += () =>
+        {
+            _autoCaptionRetrying = false;
+            RefreshAutoCaptionStatus();
+        };
+        _autoCaption.ConnectionChanged += connected =>
+        {
+            _autoCaptionRetrying = !connected;
+            RefreshAutoCaptionStatus();
+        };
 
-        _captionMonitor.CaptionStabilized += async text =>
+        _captions.CaptionStabilized += async (text, mode) =>
         {
             // 번역 엔진 한도 초과 후 재개 시각까지: 요청도 오버레이 갱신도 하지 않음
             // (계속 보내봐야 매번 실패해 에러 로그만 쌓이고, 번역 안 된 원문만 덮어씀)
             if (_translation.IsVoiceQuotaBlocked) return;
 
-            var sourceLang = _userSettings.SourceLang;
+            var sourceLang = mode == CaptionMode.AutoDetect ? LanguageDetector.DetectSpeech(text) : _userSettings.SourceLang;
             var userLang = _userSettings.EffectiveUserLang;
             // 이미 내 언어면 번역할 게 없다 — 같은 문장을 두 줄로 띄우지 않고 번역 줄 하나만 쓴다.
             // 원문을 비워 자리는 먼저 잡는다. 안 그러면 앞 발화의 번역을 기다리는 사이 그 번역 자리에 들어간다.
@@ -179,111 +188,90 @@ public partial class MainWindow
         lock (_captionContext) _captionContext.Clear();
     }
 
-    private void StartLiveCaptionsWatcher()
+    // ── 켜기 · 끄기 · 방식 전환 ──
+
+    // 자동 감지 중에는 음성 번역 엔진이 Gemini Live로 고정된다. 고른 엔진은 그대로 저장돼 있어 자동 감지를 끄면 돌아온다.
+    private TranslationEngine ActiveVoiceEngine(TranslationEngine selected) =>
+        _userSettings.AutoDetectVoice ? TranslationEngine.GeminiLive : selected;
+
+    // 설정대로라면 음성 자막이 지금 어떤 상태여야 하는지
+    private CaptionTarget WantedCaptions()
     {
-        StopLiveCaptionsWatcher();
-        var query = new WqlEventQuery(
-            "SELECT * FROM __InstanceDeletionEvent WITHIN 1 " +
-            "WHERE TargetInstance ISA 'Win32_Process' " +
-            "AND TargetInstance.Name = 'LiveCaptions.exe'");
-        _liveCaptionsWatcher = new ManagementEventWatcher(query);
-        _liveCaptionsWatcher.EventArrived += OnLiveCaptionsProcessExited;
-        _liveCaptionsWatcher.Start();
+        if (!_userSettings.CaptionModeEnabled) return CaptionTarget.Off;
+        if (!_userSettings.AutoDetectVoice)
+            return _liveCaptionsSupported ? new CaptionTarget(CaptionMode.LiveCaptions, Lang: _userSettings.SourceLang) : CaptionTarget.Off;
+        var key = _translation.GetCredential(TranslationEngine.GeminiLive);
+        return string.IsNullOrWhiteSpace(key) ? CaptionTarget.Off : new CaptionTarget(CaptionMode.AutoDetect, ApiKey: key);
     }
 
-    internal void StopLiveCaptionsWatcher()
+    private async Task SyncCaptionsAsync()
     {
-        if (_liveCaptionsWatcher is null) return;
-        _liveCaptionsWatcher.Stop();
-        _liveCaptionsWatcher.Dispose();
-        _liveCaptionsWatcher = null;
+        await _captions.ApplyAsync(WantedCaptions());
+        if (_captions.Mode == CaptionMode.Off) ClearCaptionContext();
+        RefreshAutoCaptionStatus();
     }
 
-    private async void OnLiveCaptionsProcessExited(object sender, EventArrivedEventArgs e)
+    private bool IsAutoDetectMissingKey =>
+        _userSettings is { CaptionModeEnabled: true, AutoDetectVoice: true }
+        && string.IsNullOrWhiteSpace(_translation.GetCredential(TranslationEngine.GeminiLive));
+
+    private void RefreshAutoCaptionStatus() => Dispatcher.InvokeAsync(() =>
+    {
+        var status =
+            _captions.Mode == CaptionMode.AutoDetect ? (_autoCaptionRetrying ? AutoCaptionStatus.Retrying : AutoCaptionStatus.Sending)
+            : IsAutoDetectMissingKey ? AutoCaptionStatus.NeedKey
+            : AutoCaptionStatus.None;
+        _settings.SetAutoCaptionStatus(status);
+        _langOverlay.SetAutoCaptionStatus(status);
+    });
+
+    // 앱을 켤 때 마지막 상태대로 되돌린다
+    private async Task RestoreCaptionsAsync()
     {
         if (!_userSettings.CaptionModeEnabled) return;
-        if (!await _captionLock.WaitAsync(0)) return;
-        try
-        {
-            _captionMonitor.Stop();
-            WindowsApiHelper.SetLiveCaptionsLanguage(_userSettings.SourceLang);
-            await WindowsApiHelper.StartLiveCaptionsAsync();
-            await WindowsApiHelper.WaitForLiveCaptionsWindowAsync();
-            if (!_userSettings.CaptionModeEnabled)
-            {
-                WindowsApiHelper.StopLiveCaptions();
-                return;
-            }
-            WindowsApiHelper.SetLiveCaptionsVisible(false);
-            _captionMonitor.Start();
-        }
-        catch (Exception ex) { Logger.Error("LiveCaptionsRestart", ex); }
-        finally { _captionLock.Release(); }
+        await Task.Delay(500); // 앱 초기화 완료 대기
+        await SyncCaptionsAsync();
+        if (IsAutoDetectMissingKey) _inputOverlay.ShowNotice(L.T("App.AutoNeedKey"));
     }
 
     private async Task HandleSourceLangChangedAsync(string lang, bool fromQuickOverlay = false)
     {
+        _userSettings.SourceLang = lang;
+        UserSettingsService.Save(_userSettings);
+        if (_userSettings.AutoDetectVoice) return;  // 음성은 알아서 구분하므로 채팅·입력 번역에만 쓰인다
+
+        ClearCaptionContext();
+        if (!_userSettings.CaptionModeEnabled) return;
+
         // 음성 번역이 켜진 채 언어팩이 없는 언어로 바꾸면 자막이 조용히 멈춘다 — 언어는 그대로 바꾸고(채팅·입력에도 쓰인다)
         // 음성 번역만 끈 뒤 이유를 알린다. 다시 켜면 설치 안내가 나온다.
-        if (_userSettings.CaptionModeEnabled && !await LanguagePackService.IsInstalledAsync(lang))
+        if (!await LanguagePackService.IsInstalledAsync(lang))
         {
-            _userSettings.SourceLang = lang;
-            UserSettingsService.Save(_userSettings);
-            ClearCaptionContext();
             await TurnOffCaptionsForMissingPackAsync(fromQuickOverlay);
             return;
         }
 
         // 새 PC에서 음성 번역 ON시 첫 언어 전환이 길어져(라이브 캡션 워밍업) 라디오 버튼이 먹통처럼 보임.
         // 무거운 작업 전 busy 상태(스피너+버튼 잠금)를 켜고 렌더 패스 한 번을 양보해, 피드백이 항상 먼저 그려지게 한다.
-        bool restartNeeded = Process.GetProcessesByName("LiveCaptions").Length > 0;
-        if (restartNeeded)
-        {
-            _langOverlay.SetBusy(true);
-            await Dispatcher.Yield(DispatcherPriority.Background); // SetBusy + IsChecked가 그려진 뒤 진행
-        }
-
-        _userSettings.SourceLang = lang;
-        UserSettingsService.Save(_userSettings);
-        ClearCaptionContext();
-
-        if (!await _captionLock.WaitAsync(0)) { _langOverlay.SetBusy(false); return; }
+        _langOverlay.SetBusy(true);
         try
         {
-            if (Process.GetProcessesByName("LiveCaptions").Length > 0)
-            {
-                _captionMonitor.Stop();
-                await WindowsApiHelper.StopLiveCaptionsAsync();
-                WindowsApiHelper.SetLiveCaptionsLanguage(lang);
-                await WindowsApiHelper.StartLiveCaptionsAsync();
-                await WindowsApiHelper.WaitForLiveCaptionsWindowAsync();
-                WindowsApiHelper.SetLiveCaptionsVisible(false);
-                _captionMonitor.Start();
-            }
-            else
-            {
-                WindowsApiHelper.SetLiveCaptionsLanguage(lang);
-            }
+            await Dispatcher.Yield(DispatcherPriority.Background); // SetBusy + IsChecked가 그려진 뒤 진행
+            await SyncCaptionsAsync();
         }
-        catch (Exception ex) { Logger.Error("CaptionLangChange", ex); }
-        finally
-        {
-            _langOverlay.SetBusy(false);   // 정상 상태 보장
-            _captionLock.Release();
-        }
+        finally { _langOverlay.SetBusy(false); }  // 정상 상태 보장
     }
 
     private async Task TurnOffCaptionsForMissingPackAsync(bool fromQuickOverlay)
     {
-        ResetCaptionToggles();
-        await HandleCaptionModeChangedAsync(false);
+        await TurnOffCaptionsAsync();
         var message = L.T("App.PackMissing");
         if (fromQuickOverlay) _inputOverlay.ShowNotice($"{message} {L.T("App.PackMissingQuick")}");
         else WpfMessageBox.Show(_settings, $"{message}\n{L.T("App.PackMissingSettings")}", "ALCT");
     }
 
-    // 두 창의 음성 번역 토글을 끔으로 되돌린다 (변경 이벤트는 처리하지 않음)
-    private void ResetCaptionToggles()
+    // 음성 번역을 끄고 두 창의 토글도 끔으로 되돌린다 (변경 이벤트는 처리하지 않음)
+    private async Task TurnOffCaptionsAsync()
     {
         _updatingCaption = true;
         Dispatcher.Invoke(() =>
@@ -292,69 +280,62 @@ public partial class MainWindow
             _langOverlay.SetCaptionMode(false);
         });
         _updatingCaption = false;
+        _userSettings.CaptionModeEnabled = false;
+        UserSettingsService.Save(_userSettings);
+        await SyncCaptionsAsync();
+    }
+
+    private async Task HandleAutoDetectChangedAsync(bool autoDetect)
+    {
+        _userSettings.AutoDetectVoice = autoDetect;
+        UserSettingsService.Save(_userSettings);
+        _translation.SetVoiceEngine(ActiveVoiceEngine(_settings.SelectedVoiceEngine));
+        ClearCaptionContext();
+        if (!_userSettings.CaptionModeEnabled) return;
+
+        await _captions.ApplyAsync(CaptionTarget.Off);  // 언어팩을 확인하는 동안에도 소리가 계속 전송되지 않게 먼저 멈춘다
+        if (!_userSettings.CaptionModeEnabled) return;  // 멈추는 사이 음성 번역을 껐다
+        await HandleCaptionModeChangedAsync(true);
     }
 
     private async Task HandleCaptionModeChangedAsync(bool enabled, bool fromQuickOverlay = false)
     {
-        var sourceLang = Dispatcher.Invoke(() => _settings.SourceLang);
-        if (enabled && !await IsLanguagePackInstalledAsync(sourceLang))
+        if (enabled && !_userSettings.AutoDetectVoice && !await EnsureLiveCaptionsReadyAsync(fromQuickOverlay))
         {
-            // 음성팩 미설치 상태에서 빠른 설정 오버레이의 음성 번역 토글을 킨 경우: 게임의 몰입을 해치는 팝업창 대신 오버레이로 안내하고 토글을 되돌린다.
-            // 입력 번역 오버레이 재사용
-            if (fromQuickOverlay)
-            {
-                ResetCaptionToggles();
-                _inputOverlay.ShowNotice(L.T("App.PackNeeded"));
-                return;
-            }
-
-            bool confirmed = await Dispatcher.InvokeAsync(() =>
-            {
-                var window = OnboardingWindow.ForLanguagePackInstall(sourceLang);
-                window.Owner = _settings.IsVisible ? _settings : null;
-                return window.ShowDialog() == true;
-            });
-
-            if (!confirmed)
-            {
-                ResetCaptionToggles();
-                return;
-            }
+            await TurnOffCaptionsAsync();
+            return;
         }
 
         _userSettings.CaptionModeEnabled = enabled;
         UserSettingsService.Save(_userSettings);
+        await SyncCaptionsAsync();
+        if (fromQuickOverlay && IsAutoDetectMissingKey) _inputOverlay.ShowNotice(L.T("App.AutoNeedKey"));
+    }
 
-        // 라이브 캡션이 시작되는 몇 초 사이에 끄더라도 무시하지 않고, 시작이 끝나기를 기다렸다가 끈다.
-        await _captionLock.WaitAsync();
-        try
+    // Live Captions로 이 언어를 들을 수 있는지. 설정에서 켰다면 언어팩 설치를 안내하고, 게임 위(빠른 설정)에서는
+    // 몰입을 해치는 창 대신 입력 번역 오버레이로 이유만 알린다.
+    private async Task<bool> EnsureLiveCaptionsReadyAsync(bool fromQuickOverlay)
+    {
+        if (!_liveCaptionsSupported)
         {
-            if (_userSettings.CaptionModeEnabled != enabled) return;  // 기다리는 사이 다시 바뀌었다 — 나중 요청이 처리한다
-            if (enabled)
-            {
-                var lang = Dispatcher.Invoke(() => _settings.SourceLang);
-                // 온보딩이 언어팩 설치 안내용으로 띄워둔 라이브캡션이 OS 기본 언어(한국어)로 실행 중일 수 있다.
-                // 라이브캡션은 언어를 시작 시점에만 읽으므로, 실행 중이면 먼저 종료해 방금 설정한 언어로 새로 시작한다.
-                // (이 종료가 빠지면 StartLiveCaptionsAsync가 no-op이 되어 첫 켜짐 시 대상 언어 인식이 안 됨)
-                if (Process.GetProcessesByName("LiveCaptions").Length > 0)
-                    await WindowsApiHelper.StopLiveCaptionsAsync();
-                WindowsApiHelper.SetLiveCaptionsLanguage(lang);
-                await WindowsApiHelper.StartLiveCaptionsAsync();
-                await WindowsApiHelper.WaitForLiveCaptionsWindowAsync();
-                WindowsApiHelper.SetLiveCaptionsVisible(false);
-                _captionMonitor.Start();
-                StartLiveCaptionsWatcher();
-            }
-            else
-            {
-                StopLiveCaptionsWatcher();
-                _captionMonitor.Stop();
-                WindowsApiHelper.StopLiveCaptions();
-                ClearCaptionContext();
-            }
+            if (fromQuickOverlay) _inputOverlay.ShowNotice(L.T("Settings.VoiceUnsupported"));
+            return false;
         }
-        catch (Exception ex) { Logger.Error("CaptionMode", ex); }
-        finally { _captionLock.Release(); }
+
+        var sourceLang = _userSettings.SourceLang;
+        if (await IsLanguagePackInstalledAsync(sourceLang)) return true;
+        if (fromQuickOverlay)
+        {
+            _inputOverlay.ShowNotice(L.T("App.PackNeeded"));
+            return false;
+        }
+
+        return await Dispatcher.InvokeAsync(() =>
+        {
+            var window = OnboardingWindow.ForLanguagePackInstall(sourceLang);
+            window.Owner = _settings.IsVisible ? _settings : null;
+            return window.ShowDialog() == true;
+        });
     }
 
     private static async Task<bool> IsLanguagePackInstalledAsync(string lang)
@@ -362,24 +343,5 @@ public partial class MainWindow
         var installed = await LanguagePackService.IsInstalledAsync(lang);
         Logger.Info("Preflight", $"Language pack install status — lang={lang}, pack={LanguagePackService.RequiredPack(lang)}, installed={installed}");
         return installed;
-    }
-
-    private async Task InitCaptionModeAsync()
-    {
-        if (!await _captionLock.WaitAsync(0)) return;
-        try
-        {
-            await Task.Delay(500); // 앱 초기화 완료 대기
-            if (Process.GetProcessesByName("LiveCaptions").Length > 0)
-                await WindowsApiHelper.StopLiveCaptionsAsync();
-            WindowsApiHelper.SetLiveCaptionsLanguage(_userSettings.SourceLang);
-            await WindowsApiHelper.StartLiveCaptionsAsync();
-            await WindowsApiHelper.WaitForLiveCaptionsWindowAsync();
-            WindowsApiHelper.SetLiveCaptionsVisible(false);
-            _captionMonitor.Start();
-            StartLiveCaptionsWatcher();
-        }
-        catch (Exception ex) { Logger.Error("CaptionModeInit", ex); }
-        finally { _captionLock.Release(); }
     }
 }

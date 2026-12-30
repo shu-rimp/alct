@@ -41,6 +41,7 @@
     <sys:String x:Key="App.PackMissingQuick" xml:space="preserve">설정에서 다시 켜면 설치할 수 있어요.</sys:String>
     <sys:String x:Key="App.PackMissingSettings" xml:space="preserve">음성 번역을 다시 켜면 설치 방법을 안내해드려요.</sys:String>
     <sys:String x:Key="App.PackNeeded" xml:space="preserve">먼저 언어팩 설치가 필요해요. 설정에서 설치해주세요.</sys:String>
+    <sys:String x:Key="App.AutoNeedKey" xml:space="preserve">언어 자동 감지에 Gemini API 키가 필요해요. 설정에서 입력해주세요.</sys:String>
 
     <!-- 게임 위에 뜨는 안내 -->
     <sys:String x:Key="Notice.Translating" xml:space="preserve">번역 중…</sys:String>
@@ -94,8 +95,7 @@
     <sys:String x:Key="Settings.EngineGemini" xml:space="preserve">AI 번역 · API 키 필요</sys:String>
     <sys:String x:Key="Settings.EngineGeminiLive" xml:space="preserve">실시간 AI 번역 · 음성 전용</sys:String>
     <sys:String x:Key="Settings.KeyMissing" xml:space="preserve">⚠️ [설정]에서 API 키를 입력해주세요.</sys:String>
-    <sys:String x:Key="Settings.VoiceRequirement" xml:space="preserve">Windows11 22H2 이상 필요</sys:String>
-    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">실시간 음성 번역 기능은 Windows 11 22H2 이상 버전에서 지원돼요</sys:String>
+    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">이 PC에서는 언어 자동 감지만 쓸 수 있어요. 언어 직접 고르기는 Windows 11 22H2 이상이 필요해요.</sys:String>
     <sys:String x:Key="Settings.GeminiVoiceNote" xml:space="preserve">Gemini를 음성 번역에 사용 시 무료 한도가 빨리 소진되거나, 번역이 늦게 보일 수 있어요.</sys:String>
     <sys:String x:Key="Settings.QuotaNote" xml:space="preserve">DeepL·Gemini는 무료 사용량 한도 도달 시 번역이 제한돼요. 무료 한도가 소진되면 다른 번역 엔진을 사용해 주세요.</sys:String>
     <sys:String x:Key="Settings.TextDesc" xml:space="preserve">텍스트를 내 언어로 번역해요.</sys:String>
@@ -122,6 +122,31 @@
     <sys:String x:Key="Settings.EditOverlayDesc" xml:space="preserve">원하는 위치로 배치하고 편집해요.</sys:String>
     <sys:String x:Key="Settings.Edit" xml:space="preserve">편집</sys:String>
     <sys:String x:Key="Settings.AppLanguage" xml:space="preserve">앱 언어</sys:String>
+
+    <!-- 음성 인식 방식 · 언어 자동 감지 -->
+    <sys:String x:Key="Settings.AutoLangsHint" xml:space="preserve">음성은 알아서 구분해요. 상대 언어는 텍스트·입력 번역에만 써요.</sys:String>
+    <sys:String x:Key="Source.Manual" xml:space="preserve">언어 직접 고르기</sys:String>
+    <sys:String x:Key="Source.ManualDesc" xml:space="preserve">PC 안에서 한 언어씩 알아들어요. 언어팩과 Windows 11 22H2 이상이 필요해요.</sys:String>
+    <sys:String x:Key="Source.Auto" xml:space="preserve">언어 자동 감지</sys:String>
+    <sys:String x:Key="Source.AutoBadge" xml:space="preserve">실험적</sys:String>
+    <sys:String x:Key="Source.AutoDesc" xml:space="preserve">영어·일본어·한국어·중국어를 알아서 구분해요. 음성 번역이 켜져 있는 동안 이 PC에서 나는 모든 소리가 구글로 전송돼요.</sys:String>
+    <sys:String x:Key="Source.NoKey" xml:space="preserve">자동 감지를 쓰려면 Gemini API 키가 필요해요.</sys:String>
+    <sys:String x:Key="Source.EnterKey" xml:space="preserve">키 입력</sys:String>
+    <sys:String x:Key="Source.EngineFixed" xml:space="preserve">Gemini Live (고정)</sys:String>
+    <sys:String x:Key="AutoStatus.Sending" xml:space="preserve">소리 전송 중</sys:String>
+    <sys:String x:Key="AutoStatus.SendingTip" xml:space="preserve">이 PC에서 나는 소리를 구글 Gemini로 보내고 있어요.</sys:String>
+    <sys:String x:Key="AutoStatus.Retrying" xml:space="preserve">다시 연결 중</sys:String>
+    <sys:String x:Key="AutoStatus.RetryingTip" xml:space="preserve">Gemini에 연결하지 못해 다시 시도하고 있어요</sys:String>
+    <sys:String x:Key="AutoStatus.NeedKey" xml:space="preserve">Gemini 키 필요</sys:String>
+    <sys:String x:Key="AutoConsent.Title" xml:space="preserve">언어 자동 감지를 켤까요?</sys:String>
+    <sys:String x:Key="AutoConsent.Sub" xml:space="preserve">PC에서 나는 소리를 구글로 보내는 기능이에요.</sys:String>
+    <sys:String x:Key="AutoConsent.Sends" xml:space="preserve">음성 번역이 켜져 있는 동안 게임·팀원·디스코드·음악 등 이 PC에서 나는 모든 소리가 내 API 키로 구글 Gemini에 전송돼요.</sys:String>
+    <sys:String x:Key="AutoConsent.Resumes" xml:space="preserve">켜 두면 다음에 앱을 켤 때도 바로 시작돼요.</sys:String>
+    <sys:String x:Key="AutoConsent.NoMic" xml:space="preserve">마이크 소리는 캡처하지 않고, ALCT는 소리를 저장하지 않아요.</sys:String>
+    <sys:String x:Key="AutoConsent.FreeTier" xml:space="preserve">무료 등급 키를 쓰면 구글이 이 소리를 제품 개선에 쓰거나 사람이 검토할 수 있어요.</sys:String>
+    <sys:String x:Key="AutoConsent.PaidTier" xml:space="preserve">유료 등급 키를 쓰면 소리 길이만큼 요금이 나와요.</sys:String>
+    <sys:String x:Key="AutoConsent.KeyNext" xml:space="preserve">동의하면 이어서 Gemini API 키를 입력해요.</sys:String>
+    <sys:String x:Key="AutoConsent.Agree" xml:space="preserve">동의하고 켜기</sys:String>
 
     <!-- 단축키 변경 창 -->
     <sys:String x:Key="Hotkey.Title" xml:space="preserve">단축키 변경</sys:String>

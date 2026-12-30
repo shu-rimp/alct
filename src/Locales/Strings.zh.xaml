@@ -41,6 +41,7 @@
     <sys:String x:Key="App.PackMissingQuick" xml:space="preserve">在设置中重新开启即可安装。</sys:String>
     <sys:String x:Key="App.PackMissingSettings" xml:space="preserve">重新开启语音翻译即可查看安装方法。</sys:String>
     <sys:String x:Key="App.PackNeeded" xml:space="preserve">需要先安装语音包，请在设置中安装。</sys:String>
+    <sys:String x:Key="App.AutoNeedKey" xml:space="preserve">自动识别语言需要 Gemini API 密钥，请在设置中输入。</sys:String>
 
     <!-- 게임 위에 뜨는 안내 -->
     <sys:String x:Key="Notice.Translating" xml:space="preserve">翻译中…</sys:String>
@@ -94,8 +95,7 @@
     <sys:String x:Key="Settings.EngineGemini" xml:space="preserve">AI 翻译 · 需要 API 密钥</sys:String>
     <sys:String x:Key="Settings.EngineGeminiLive" xml:space="preserve">实时 AI 翻译 · 仅限语音</sys:String>
     <sys:String x:Key="Settings.KeyMissing" xml:space="preserve">⚠️ 请在 [设置] 中输入 API 密钥。</sys:String>
-    <sys:String x:Key="Settings.VoiceRequirement" xml:space="preserve">需要 Windows 11 22H2 或更高版本</sys:String>
-    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">实时语音翻译需要 Windows 11 22H2 或更高版本</sys:String>
+    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">这台电脑只能使用自动识别语言。手动选择语言需要 Windows 11 22H2 或更高版本。</sys:String>
     <sys:String x:Key="Settings.GeminiVoiceNote" xml:space="preserve">使用 Gemini 进行语音翻译时，免费额度可能会很快用完，翻译也可能延迟显示。</sys:String>
     <sys:String x:Key="Settings.QuotaNote" xml:space="preserve">DeepL 和 Gemini 达到免费上限后将无法翻译。届时请使用其他翻译引擎。</sys:String>
     <sys:String x:Key="Settings.TextDesc" xml:space="preserve">将屏幕上的文字翻译成我的语言。</sys:String>
@@ -122,6 +122,31 @@
     <sys:String x:Key="Settings.EditOverlayDesc" xml:space="preserve">调整悬浮窗的位置和样式。</sys:String>
     <sys:String x:Key="Settings.Edit" xml:space="preserve">编辑</sys:String>
     <sys:String x:Key="Settings.AppLanguage" xml:space="preserve">应用语言</sys:String>
+
+    <!-- 음성 인식 방식 · 언어 자동 감지 -->
+    <sys:String x:Key="Settings.AutoLangsHint" xml:space="preserve">语音会自动识别语言。对方的语言只用于文本和输入翻译。</sys:String>
+    <sys:String x:Key="Source.Manual" xml:space="preserve">手动选择语言</sys:String>
+    <sys:String x:Key="Source.ManualDesc" xml:space="preserve">在电脑本地识别，每次一种语言。需要语音包和 Windows 11 22H2 或更高版本。</sys:String>
+    <sys:String x:Key="Source.Auto" xml:space="preserve">自动识别语言</sys:String>
+    <sys:String x:Key="Source.AutoBadge" xml:space="preserve">实验性</sys:String>
+    <sys:String x:Key="Source.AutoDesc" xml:space="preserve">自动识别英语、日语、韩语和中文。语音翻译开启期间，这台电脑播放的所有声音都会发送给 Google。</sys:String>
+    <sys:String x:Key="Source.NoKey" xml:space="preserve">自动识别需要 Gemini API 密钥。</sys:String>
+    <sys:String x:Key="Source.EnterKey" xml:space="preserve">输入密钥</sys:String>
+    <sys:String x:Key="Source.EngineFixed" xml:space="preserve">Gemini Live（固定）</sys:String>
+    <sys:String x:Key="AutoStatus.Sending" xml:space="preserve">正在发送声音</sys:String>
+    <sys:String x:Key="AutoStatus.SendingTip" xml:space="preserve">正在将这台电脑播放的声音发送给 Google Gemini。</sys:String>
+    <sys:String x:Key="AutoStatus.Retrying" xml:space="preserve">正在重新连接</sys:String>
+    <sys:String x:Key="AutoStatus.RetryingTip" xml:space="preserve">无法连接 Gemini，正在重试</sys:String>
+    <sys:String x:Key="AutoStatus.NeedKey" xml:space="preserve">需要 Gemini 密钥</sys:String>
+    <sys:String x:Key="AutoConsent.Title" xml:space="preserve">要开启自动识别语言吗？</sys:String>
+    <sys:String x:Key="AutoConsent.Sub" xml:space="preserve">此功能会将电脑播放的声音发送给 Google。</sys:String>
+    <sys:String x:Key="AutoConsent.Sends" xml:space="preserve">语音翻译开启期间，游戏、队友、Discord、音乐等这台电脑播放的所有声音都会通过你的 API 密钥发送给 Google Gemini。</sys:String>
+    <sys:String x:Key="AutoConsent.Resumes" xml:space="preserve">如果保持开启，下次打开应用时会立即开始。</sys:String>
+    <sys:String x:Key="AutoConsent.NoMic" xml:space="preserve">不会采集麦克风的声音，ALCT 也不会保存声音。</sys:String>
+    <sys:String x:Key="AutoConsent.FreeTier" xml:space="preserve">使用免费层级的密钥时，Google 可能会将这些声音用于改进产品，也可能由人工审核。</sys:String>
+    <sys:String x:Key="AutoConsent.PaidTier" xml:space="preserve">使用付费层级的密钥时，会按声音时长收费。</sys:String>
+    <sys:String x:Key="AutoConsent.KeyNext" xml:space="preserve">同意后，将继续输入 Gemini API 密钥。</sys:String>
+    <sys:String x:Key="AutoConsent.Agree" xml:space="preserve">同意并开启</sys:String>
 
     <!-- 단축키 변경 창 -->
     <sys:String x:Key="Hotkey.Title" xml:space="preserve">更改快捷键</sys:String>

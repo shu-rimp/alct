@@ -119,4 +119,22 @@ public class GeminiLiveTranslationServiceTests
         await Assert.ThrowsAsync<TranslationRateLimitException>(
             () => svc.TranslateToUserAsync("hello", "en-US", "ko-KR"));
     }
+
+    // 번역문은 왔는데 턴이 끝나지 않는 문장이 있다 — 받은 번역을 쓰고, 다음 문장은 새 세션에서 시작한다
+    [Fact]
+    public async Task MissingTurnComplete_UsesTheTextReceived_AndOpensANewSession()
+    {
+        using var server = new TranslationMockServer { OmitFirstTurnComplete = true, Response = "뭐야" };
+        server.Start();
+        using var service = new GeminiLiveTranslationService("k", server.WsEndpoint);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("뭐야", await service.TranslateToUserAsync("え、なんか", "ja-JP", "ko-KR"));
+        Assert.True(clock.ElapsedMilliseconds < 5000, clock.ElapsedMilliseconds.ToString());
+        Assert.Single(server.Turns);  // 다시 보내지 않는다
+
+        server.Response = "던졌다";
+        Assert.Equal("던졌다", await service.TranslateToUserAsync("投げた。", "ja-JP", "ko-KR"));
+        Assert.Equal(2, server.ConnectionCount);
+    }
 }

@@ -41,6 +41,7 @@
     <sys:String x:Key="App.PackMissingQuick" xml:space="preserve">Turn it on again in Settings to install the pack.</sys:String>
     <sys:String x:Key="App.PackMissingSettings" xml:space="preserve">Turn voice translation on again to see how to install it.</sys:String>
     <sys:String x:Key="App.PackNeeded" xml:space="preserve">A speech pack is required. Please install it from Settings.</sys:String>
+    <sys:String x:Key="App.AutoNeedKey" xml:space="preserve">Auto-detect needs a Gemini API key. Please add it in Settings.</sys:String>
 
     <!-- 게임 위에 뜨는 안내 -->
     <sys:String x:Key="Notice.Translating" xml:space="preserve">Translating…</sys:String>
@@ -94,8 +95,7 @@
     <sys:String x:Key="Settings.EngineGemini" xml:space="preserve">AI · Needs key</sys:String>
     <sys:String x:Key="Settings.EngineGeminiLive" xml:space="preserve">Live AI · Voice only</sys:String>
     <sys:String x:Key="Settings.KeyMissing" xml:space="preserve">⚠️ Add your API key under [Set up].</sys:String>
-    <sys:String x:Key="Settings.VoiceRequirement" xml:space="preserve">Requires Windows 11 22H2 or later</sys:String>
-    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">Live voice translation requires Windows 11 22H2 or later</sys:String>
+    <sys:String x:Key="Settings.VoiceUnsupported" xml:space="preserve">Only auto-detect works on this PC. Choosing a language requires Windows 11 22H2 or later.</sys:String>
     <sys:String x:Key="Settings.GeminiVoiceNote" xml:space="preserve">Using Gemini for voice can use up the free quota quickly, and translations may appear late.</sys:String>
     <sys:String x:Key="Settings.QuotaNote" xml:space="preserve">DeepL and Gemini stop translating once you reach their free limit. If that happens, switch to another engine.</sys:String>
     <sys:String x:Key="Settings.TextDesc" xml:space="preserve">Translate on-screen text into your language.</sys:String>
@@ -122,6 +122,31 @@
     <sys:String x:Key="Settings.EditOverlayDesc" xml:space="preserve">Move and adjust them however you like.</sys:String>
     <sys:String x:Key="Settings.Edit" xml:space="preserve">Edit</sys:String>
     <sys:String x:Key="Settings.AppLanguage" xml:space="preserve">App language</sys:String>
+
+    <!-- 음성 인식 방식 · 언어 자동 감지 -->
+    <sys:String x:Key="Settings.AutoLangsHint" xml:space="preserve">Voice is detected automatically. Their language is used only for text and input translation.</sys:String>
+    <sys:String x:Key="Source.Manual" xml:space="preserve">Choose a language</sys:String>
+    <sys:String x:Key="Source.ManualDesc" xml:space="preserve">One language at a time, recognized on your PC. Needs a speech pack and Windows 11 22H2 or later.</sys:String>
+    <sys:String x:Key="Source.Auto" xml:space="preserve">Auto-detect languages</sys:String>
+    <sys:String x:Key="Source.AutoBadge" xml:space="preserve">Experimental</sys:String>
+    <sys:String x:Key="Source.AutoDesc" xml:space="preserve">Recognizes English, Japanese, Korean and Chinese. While voice translation is on, all sound playing on this PC is sent to Google.</sys:String>
+    <sys:String x:Key="Source.NoKey" xml:space="preserve">Auto-detect needs a Gemini API key.</sys:String>
+    <sys:String x:Key="Source.EnterKey" xml:space="preserve">Enter key</sys:String>
+    <sys:String x:Key="Source.EngineFixed" xml:space="preserve">Gemini Live (fixed)</sys:String>
+    <sys:String x:Key="AutoStatus.Sending" xml:space="preserve">Sending sound</sys:String>
+    <sys:String x:Key="AutoStatus.SendingTip" xml:space="preserve">Sound playing on this PC is being sent to Google Gemini.</sys:String>
+    <sys:String x:Key="AutoStatus.Retrying" xml:space="preserve">Reconnecting</sys:String>
+    <sys:String x:Key="AutoStatus.RetryingTip" xml:space="preserve">Couldn't connect to Gemini - retrying</sys:String>
+    <sys:String x:Key="AutoStatus.NeedKey" xml:space="preserve">Gemini key needed</sys:String>
+    <sys:String x:Key="AutoConsent.Title" xml:space="preserve">Turn on language auto-detection?</sys:String>
+    <sys:String x:Key="AutoConsent.Sub" xml:space="preserve">This sends sound from your PC to Google.</sys:String>
+    <sys:String x:Key="AutoConsent.Sends" xml:space="preserve">While voice translation is on, all sound playing on this PC - game, teammates, Discord, music - is sent to Google Gemini with your API key.</sys:String>
+    <sys:String x:Key="AutoConsent.Resumes" xml:space="preserve">If you leave it on, it starts right away the next time you open the app.</sys:String>
+    <sys:String x:Key="AutoConsent.NoMic" xml:space="preserve">Your microphone is not captured. ALCT does not save the sound.</sys:String>
+    <sys:String x:Key="AutoConsent.FreeTier" xml:space="preserve">With a free-tier key, Google may use the sound to improve its products, and people may review it.</sys:String>
+    <sys:String x:Key="AutoConsent.PaidTier" xml:space="preserve">With a paid-tier key, you are charged for the length of the sound.</sys:String>
+    <sys:String x:Key="AutoConsent.KeyNext" xml:space="preserve">After you agree, you will enter your Gemini API key.</sys:String>
+    <sys:String x:Key="AutoConsent.Agree" xml:space="preserve">Agree and turn on</sys:String>
 
     <!-- 단축키 변경 창 -->
     <sys:String x:Key="Hotkey.Title" xml:space="preserve">Change hotkey</sys:String>

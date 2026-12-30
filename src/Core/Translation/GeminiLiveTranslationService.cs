@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -32,6 +33,9 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
 
     private const int ReceiveBufferSize = 32768;
     private const int TurnTimeoutMs = 8000;       // 한 턴 응답 대기 상한 — 막히면 예외로 끊어 자막 큐가 멈추지 않게
+    // 번역문이 다 왔는데도 turnComplete가 10초 넘게 오지 않는 문장이 있다(모델이 소리만 계속 만든다).
+    // 번역문이 이만큼 더 늘지 않으면 다 온 것으로 본다. 정상 턴은 마지막 글자 뒤 1.5초 안에 끝난다.
+    private const int TextSettledMs = 2000;
     private const int ConnectTimeoutMs = 5000;    // 소켓 연결 상한 — ConnectAsync에는 자체 타임아웃이 없다
     private const int TotalBudgetMs = 20000;      // 재시도까지 포함한 한 호출의 총 상한
     private const long RecycleTokenThreshold = 24000;  // 32k 컨텍스트 창을 넘기 전에 세션 재생성(누적 히스토리 차단)
@@ -134,19 +138,24 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TurnTimeoutMs);
+        var turnClock = Stopwatch.StartNew();
 
         var sb = new StringBuilder();
         while (true)
         {
-            using var doc = await ReceiveJsonAsync(timeout.Token);
+            using var doc = await ReceiveUnlessSettledAsync(sb.Length > 0, timeout.Token, ct);
+            if (doc is null) break;
             var root = doc.RootElement;
 
             if (root.TryGetProperty("serverContent", out var server))
             {
                 // 텍스트는 모델 음성의 전사(outputTranscription)로 들어온다. modelTurn.parts는 오디오(inlineData)라 버린다.
                 if (server.TryGetProperty("outputTranscription", out var transcript)
-                    && transcript.TryGetProperty("text", out var tt) && tt.ValueKind == JsonValueKind.String)
-                    sb.Append(tt.GetString());
+                    && transcript.TryGetProperty("text", out var tt) && tt.GetString() is { Length: > 0 } text)
+                {
+                    sb.Append(text);
+                    timeout.CancelAfter(Math.Clamp(TurnTimeoutMs - (int)turnClock.ElapsedMilliseconds, 0, TextSettledMs));
+                }
 
                 // turnComplete만이 진짜 종료 신호. generationComplete는 그 직전에 별도 프레임으로 오므로
                 // 여기서 끊으면 turnComplete 프레임이 버퍼에 남아 다음 턴이 그걸 먼저 읽는다(한 턴씩 밀림).
@@ -169,6 +178,22 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         }
 
         return sb.ToString().Trim();
+    }
+
+    // 번역문을 이미 받았는데 기다리는 시간이 끝나면 null — 받은 것을 그대로 쓴다.
+    // 그 세션은 버린다. 남겨두면 이 턴의 나머지 응답이 다음 문장의 번역으로 읽힌다.
+    private async Task<JsonDocument?> ReceiveUnlessSettledAsync(bool hasText, CancellationToken timeout, CancellationToken ct)
+    {
+        try
+        {
+            return await ReceiveJsonAsync(timeout);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or WebSocketException
+                                   && hasText && timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            ResetSocket();
+            return null;
+        }
     }
 
     // 지연 연결 + 세션 재사용. 토큰 임계 초과 또는 goAway 재생성 요청이면 먼저 끊어 새 세션으로 다시 연다.

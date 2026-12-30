@@ -41,7 +41,9 @@ public partial class MainWindow : Window
         });
         _ = GlossaryService.Instance.RefreshFromServerAsync(serverUrl);
         _translation  = new TranslationCoordinator(
-            voiceEngine, textEngine, deepLApiKey, geminiApiKey, langblyApiKey, myMemoryEmail);
+            ActiveVoiceEngine(voiceEngine), textEngine, deepLApiKey, geminiApiKey, langblyApiKey, myMemoryEmail);
+
+        _captions = new CaptionService(new LiveCaptionsSource(), _autoCaption);
 
         _settings.SetDeepLApiKey(deepLApiKey);
         _settings.SetGeminiApiKey(geminiApiKey);
@@ -52,6 +54,7 @@ public partial class MainWindow : Window
         _settings.SetUiLanguage(_userSettings.EffectiveUiLanguage);
         _settings.SetCaptionMode(_userSettings.CaptionModeEnabled);
         _settings.SetVoiceEngine(voiceEngine);
+        _settings.SetAutoDetect(_userSettings.AutoDetectVoice);
         _settings.SetTextEngine(textEngine);
         _settings.SetShowLanguageOverlay(_userSettings.ShowLanguageOverlay);
         _settings.SetCaptureRegionMode(_userSettings.UseCustomCaptureRegion);
@@ -65,7 +68,8 @@ public partial class MainWindow : Window
     {
         LogPreflightEnvironment();
         bool liveCaption = WindowsApiHelper.IsLiveCaptionSupported();
-        if (_userSettings.CaptionModeEnabled && liveCaption)
+        _liveCaptionsSupported = liveCaption;
+        if (_userSettings.CaptionModeEnabled && liveCaption && !_userSettings.AutoDetectVoice)
             WindowsApiHelper.SetLiveCaptionsVisible(true);
         InitSettings();
         InitOverlays();
@@ -80,10 +84,9 @@ public partial class MainWindow : Window
         InitTray();
         InitHotkeys();
         _settings.Show();
-        _settings.SetVoiceSupported(liveCaption);
+        _settings.SetLiveCaptionsSupported(liveCaption);
         _settings.SetMonitorIndex(_userSettings.MonitorIndex);
-        if (_userSettings.CaptionModeEnabled && liveCaption)
-            _ = InitCaptionModeAsync();
+        _ = RestoreCaptionsAsync();
     }
 
     private static readonly string _appSettingsPath = Path.Combine(
@@ -189,11 +192,8 @@ public partial class MainWindow : Window
         _editPanel.Close();
         _captureRegionOverlay.Close();
         _dragSelectOverlay.Close();
-        StopLiveCaptionsWatcher();
-        if (_userSettings.CaptionModeEnabled)
-            WindowsApiHelper.StopLiveCaptions();
+        _captions.Dispose();
         _hotkeyManager?.Dispose();
-        _captionMonitor.Dispose();
         _tray?.Dispose();
     }
 

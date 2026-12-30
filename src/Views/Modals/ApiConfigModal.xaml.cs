@@ -38,7 +38,8 @@ public partial class ApiConfigModal : Window
     // 번역 서비스 데이터 사용에 대한 전체 내용 — 현재는 GitHub의 개인정보 처리방침(PRIVACY.md) 데이터 사용 섹션. 홈페이지 생기면 교체.
     private static readonly string TermsUrl = "https://github.com/shu-rimp/alct/blob/main/PRIVACY.md#3-번역-서비스의-데이터-사용";
 
-    public ApiConfigModal(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
+    public ApiConfigModal(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail,
+        TranslationEngine initialEngine = TranslationEngine.MyMemory)
     {
         InitializeComponent();
         DeepLApiKey   = deepLKey;
@@ -48,7 +49,7 @@ public partial class ApiConfigModal : Window
         _deeplState   = string.IsNullOrEmpty(deepLKey)   ? KeyState.None : KeyState.Valid;
         _geminiState  = string.IsNullOrEmpty(geminiKey)  ? KeyState.None : KeyState.Valid;
         _langblyState = string.IsNullOrEmpty(langblyKey) ? KeyState.None : KeyState.Valid;
-        Loaded += (_, _) => SelectEngine(TranslationEngine.MyMemory);
+        Loaded += (_, _) => SelectEngine(initialEngine);
     }
 
     private void SelectEngine(TranslationEngine engine)

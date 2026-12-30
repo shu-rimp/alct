@@ -53,6 +53,9 @@ public class UserSettings
     }
 
     public bool CaptionModeEnabled { get; set; } = false;
+
+    // 음성 언어 자동 감지. PC 소리를 구글로 보내므로 동의 창을 거쳐야만 켜진다
+    public bool AutoDetectVoice { get; set; } = false;
     public double OverlayOpacity { get; set; } = 0.7;
     public double OverlayFontSize { get; set; } = 15;
     public bool ShowLanguageOverlay { get; set; } = true;
