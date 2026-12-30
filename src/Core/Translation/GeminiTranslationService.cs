@@ -30,16 +30,9 @@ public sealed class GeminiTranslationService : ITranslationService
         _endpoint = GenerateContentEndpoint;
     }
 
-    // LLM 프롬프트에 들어갈 타깃 언어명 — 한국어 명("일본어")을 쓰면 입력에 섞인 한국어와 충돌해 모델이 한국어로 번역해버려 영어로 명시
-    public string MapLanguageCode(string bcp47) => bcp47 switch
-    {
-        "ja-JP" => "Japanese",
-        "zh-CN" => "Simplified Chinese",
-        "en-US" => "English",
-        _       => bcp47,
-    };
+    public string MapLanguageCode(string bcp47) => ITranslationService.EnglishName(bcp47);
 
-    public async Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+    public async Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
 
@@ -49,7 +42,7 @@ public sealed class GeminiTranslationService : ITranslationService
 
         return await CallAsync(
             systemInstruction: "You are a translation engine for fps in-game chat. The input may contain gaming slang, abbreviations, or several languages mixed together. Translate each line separately and output exactly the same number of lines as the input. Only output the translated text.",
-            userContent: $"{contextBlock}Translate each line below to Korean, outputting the same number of lines:\n\n{ITranslationService.StripXmlTags(text)}",
+            userContent: $"{contextBlock}Translate each line below to {MapLanguageCode(userLang)}, outputting the same number of lines:\n\n{ITranslationService.StripXmlTags(text)}",
             ct: ct);
     }
 
@@ -62,31 +55,33 @@ public sealed class GeminiTranslationService : ITranslationService
     // 줄 앞 번호("1. ...")로 입력/출력을 정렬 — 모델이 줄을 합치거나 빠뜨려도 번호로 1:1 복원한다.
     private static readonly Regex NumberedLine = new(@"^\s*(\d+)\s*[\.\):]\s*(.*)$", RegexOptions.Compiled);
 
-    public async Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
     {
+        // 출발 언어는 모델이 줄마다 알아서 판단하므로 텍스트만 보낸다
+        var texts = items.Select(i => ITranslationService.StripXmlTags(i.Text)).ToList();
         if (texts.Count == 0 || string.IsNullOrEmpty(_apiKey)) return texts;
 
         var results = new List<string>(texts.Count);
         foreach (var chunk in BatchChunker.Chunk(texts, MAX_BATCH_ITEMS, MAX_BATCH_CHARS))
-            results.AddRange(await TranslateChunkAsync(chunk, ct));
+            results.AddRange(await TranslateChunkAsync(chunk, userLang, ct));
         return results;
     }
 
-    private async Task<IReadOnlyList<string>> TranslateChunkAsync(List<string> chunk, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> TranslateChunkAsync(List<string> chunk, string userLang, CancellationToken ct)
     {
         // 번호 매긴 줄만 모델에 보낸다(빈 줄은 호출에서 제외하고 자리만 보존).
         var numbered = new List<(int Index, string Text)>();
         for (int i = 0; i < chunk.Count; i++)
             if (!string.IsNullOrWhiteSpace(chunk[i]))
-                numbered.Add((i, ITranslationService.StripXmlTags(chunk[i])));
+                numbered.Add((i, chunk[i]));
 
         if (numbered.Count == 0) return chunk;
 
         var prompt = string.Join("\n", numbered.Select((n, i) => $"{i + 1}. {n.Text}"));
-        var raw = await CallAsync(
+        var raw = await RequestTimeout.RunAsync(limit => CallAsync(
             systemInstruction: "You are a translation engine. The input may contain slang, abbreviations, or several languages mixed together.",
-            userContent: $"Translate each numbered line below to Korean. Output each translation on its own line with the same number prefix (e.g. \"1. ...\"). Do not merge, drop, reorder, or summarize lines. Only output the numbered translations:\n\n{prompt}",
-            BATCH_OUTPUT_TOKENS, ct);
+            userContent: $"Translate each numbered line below to {MapLanguageCode(userLang)}. Output each translation on its own line with the same number prefix (e.g. \"1. ...\"). Do not merge, drop, reorder, or summarize lines. Only output the numbered translations:\n\n{prompt}",
+            BATCH_OUTPUT_TOKENS, limit), ct);
 
         // 출력의 "n. 번역"을 파싱해 prompt 순번(1-based) → 번역으로 매핑
         var byNumber = new Dictionary<int, string>();
@@ -112,12 +107,13 @@ public sealed class GeminiTranslationService : ITranslationService
         return results;
     }
 
-    public async Task<string> TranslateFromKoreanAsync(string text, string targetLang)
+    public async Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
-        return await CallAsync(
+        return await RequestTimeout.RunAsync(limit => CallAsync(
             systemInstruction: "You are a translation engine for fps in-game chat. The input may contain gaming slang, abbreviations, or several languages mixed together. Translate the entire input into the target language faithfully and completely, preserving every sentence — never merge, summarize, deduplicate, or drop any part, even if some sentences share the same meaning. Only output the translated text.",
-            userContent: $"Translate the following text into {MapLanguageCode(targetLang)}, translating every sentence separately:\n\n{text}");
+            userContent: $"Translate the following text into {MapLanguageCode(targetLang)}, translating every sentence separately:\n\n{text}",
+            ct: limit), ct);
     }
 
     private async Task<string> CallAsync(string systemInstruction, string userContent, int maxOutputTokens = 512, CancellationToken ct = default)
@@ -162,13 +158,13 @@ public sealed class GeminiTranslationService : ITranslationService
     private static TranslationRateLimitException RateLimitException(string body)
     {
         if (Regex.IsMatch(body, "PerDay", RegexOptions.IgnoreCase))
-            return new TranslationRateLimitException("[Gemini] 일일 번역 한도를 소진했어요.", NextPacificMidnightUtc());
+            return new TranslationRateLimitException("Gemini", QuotaKind.Daily, NextPacificMidnightUtc());
 
         var delay = Regex.Match(body, @"""retryDelay""\s*:\s*""(\d+(?:\.\d+)?)s""");
         var retryAt = delay.Success
             ? DateTime.UtcNow.AddSeconds(double.Parse(delay.Groups[1].Value, CultureInfo.InvariantCulture))
             : DateTime.UtcNow.AddSeconds(60);  // retryDelay 누락 시 분당 윈도우만큼 폴백
-        return new TranslationRateLimitException("[Gemini] 분당 번역 한도를 소진했어요.", retryAt);
+        return new TranslationRateLimitException("Gemini", QuotaKind.Minute, retryAt);
     }
 
     private static DateTime NextPacificMidnightUtc()

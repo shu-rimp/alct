@@ -1,4 +1,5 @@
 <Window x:Class="AlctClient.Views.Overlays.QuickSettingsOverlay"
+        FontFamily="{DynamicResource UiFont}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="QuickSettingsOverlay"
@@ -55,7 +56,7 @@
                                        Margin="6,0,0,0"
                                        VerticalAlignment="Center"/>
                             <Border x:Name="Bg" Background="Transparent" CornerRadius="5" Padding="12,4" Margin="0,0,2,0">
-                                <TextBlock x:Name="Label" Text="음성 번역"
+                                <TextBlock x:Name="Label" Text="{DynamicResource Common.VoiceTranslation}"
                                            Foreground="{StaticResource TextMutedBrush}"
                                            FontSize="12"
                                            VerticalAlignment="Center"/>
@@ -93,9 +94,8 @@
         <StackPanel Orientation="Horizontal">
 
             <!-- 항상 보이는 언어 표시 원 -->
-            <Border Width="28" Height="28" CornerRadius="14"
-                    Background="{StaticResource AccentBrush}"
-                    VerticalAlignment="Center">
+            <Grid Width="28" Height="28" VerticalAlignment="Center">
+            <Border CornerRadius="14" Background="{StaticResource AccentBrush}">
                 <Grid>
                     <TextBlock x:Name="LangLabel"
                                Text="JP"
@@ -119,24 +119,34 @@
                     </Ellipse>
                 </Grid>
             </Border>
+            <!-- PC 소리를 보내는 동안(자동 감지) 접혀 있어도 보이는 표시 -->
+            <Ellipse x:Name="AutoStatusDot" Width="10" Height="10" Visibility="Collapsed"
+                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+                     Stroke="#16141F" StrokeThickness="1.5" ToolTipService.InitialShowDelay="0"/>
+            </Grid>
 
             <!-- 호버 시 확장되는 메뉴 -->
             <StackPanel x:Name="ExpandedPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="5,0,0,0">
-                <RadioButton x:Name="BtnJa" Content="일본어" GroupName="Lang"
+                <RadioButton x:Name="BtnJa" Content="{DynamicResource Lang.ja-JP}" GroupName="Lang"
                              Tag="ja-JP" Style="{StaticResource LangBtn}"
                              Margin="10,0,0,0"
                              Checked="OnLangChecked"/>
-                <RadioButton x:Name="BtnZh" Content="중국어" GroupName="Lang"
+                <RadioButton x:Name="BtnZh" Content="{DynamicResource Lang.zh-CN}" GroupName="Lang"
                              Tag="zh-CN" Style="{StaticResource LangBtn}"
                              Margin="4,0,0,0" Checked="OnLangChecked"/>
-                <RadioButton x:Name="BtnEn" Content="영어" GroupName="Lang"
+                <RadioButton x:Name="BtnEn" Content="{DynamicResource Lang.en-US}" GroupName="Lang"
                              Tag="en-US" Style="{StaticResource LangBtn}"
+                             Margin="4,0,0,0" Checked="OnLangChecked"/>
+                <RadioButton x:Name="BtnKo" Content="{DynamicResource Lang.ko-KR}" GroupName="Lang"
+                             Tag="ko-KR" Style="{StaticResource LangBtn}"
                              Margin="4,0,0,0" Checked="OnLangChecked"/>
                 <Rectangle Width="1" Fill="{StaticResource BorderBrush}" Margin="5,4"/>
                 <ToggleButton x:Name="BtnCaption"
                               Style="{StaticResource CaptionBtn}"
                               Checked="OnCaptionToggled"
                               Unchecked="OnCaptionToggled"/>
+                <TextBlock x:Name="AutoStatusText" Visibility="Collapsed"
+                           FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center"/>
             </StackPanel>
 
         </StackPanel>

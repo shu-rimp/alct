@@ -1,0 +1,4 @@
+- Multi-language support (Korean, English, Japanese, Chinese)
+- Voice translation with language auto-detection (experimental)
+- Voice translation optimizations
+- New Help tab, improved onboarding with replay

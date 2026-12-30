@@ -142,7 +142,7 @@ Live Captions는 앞줄을 버리는 롤링 버퍼다(§1의 `poll n+1`).
 
 - 매 poll마다 `FindFirst(Descendants)`로 트리를 훑으면 UIA peer가 계속 쌓여 메모리가 증가한다(+1.7MB/분). 그래서 `CaptionsTextBlock` 요소를 **한 번만 찾아 캐시**하고, 이후엔 `GetUpdatedCache`로 Name 속성만 새로고침한다(+0.5MB/분).
 - 요소가 무효화되면(창 닫힘/재생성, Live Captions 재시작) 캐시를 비우고 다음 poll에 재탐색한다. 이때 무효화 갭 동안 캡션이 쌓였을 수 있으므로, 재탐색 직후엔 누적분을 발사하지 않고 현재 텍스트를 새 기준선으로 삼는다 (`_rebaselineOnNextPoll`).
-- Live Captions는 UWP라 `Process.EnableRaisingEvents`/`WaitForExitAsync`로 재시작을 감지할 수 없어, WMI로 프로세스 종료를 감시한다(`MainWindow.Caption.cs`).
+- Live Captions는 UWP라 `Process.EnableRaisingEvents`/`WaitForExitAsync`로 재시작을 감지할 수 없어, WMI로 프로세스 종료를 감시한다(`LiveCaptionsSource.cs`).
 
 ---
 
@@ -151,7 +151,7 @@ Live Captions는 앞줄을 버리는 롤링 버퍼다(§1의 `poll n+1`).
 | 이름 | 의미 |
 |---|---|
 | `POLL_MS` (50) | 폴링 주기 |
-| `DEBOUNCE_MS` (800) | 멈춤 판정 시간 (2차 발송) |
+| `DEBOUNCE_MS` (800) | 멈춤 판정 시간 (2차 발송). 언어 자동 감지(`AutoCaptionSource`)는 문장 부호 없이 멈춘 말만 1200ms를 기다린다 |
 | `MIN_COMMIT_LENGTH` (100) | 부분 커밋 최소 가중 길이 (CJK=2) |
 | `SHORT_COMMIT_LENGTH` (20) | 완결 문장/타임아웃 flush의 최소 가중 길이 |
 | `PREFIX_STABLE_COUNT` (3) | 앞부분 확정으로 보는 연속 안정 횟수 |

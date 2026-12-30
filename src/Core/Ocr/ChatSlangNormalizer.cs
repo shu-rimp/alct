@@ -44,7 +44,7 @@ internal static class ChatSlangNormalizer
             ? @"\b" + Regex.Escape(alias) + @"\b"
             : Regex.Escape(alias);
 
-    private static string EscapeXml(string text) =>
+    public static string EscapeXml(string text) =>
         text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     private static bool IsAscii(string s) => s.All(c => c < 128);

@@ -1,4 +1,5 @@
 using AlctClient.Utils;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -34,14 +35,14 @@ public sealed class MyMemoryTranslationService : ITranslationService
     };
 
     // context 미지원 엔진 — 무시
-    public async Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+    public async Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;
         var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
         var tasks = lines.Select(l =>
             string.IsNullOrWhiteSpace(l)
                 ? Task.FromResult(string.Empty)
-                : TranslateLineAsync(l, MapLanguageCode(sourceLang), ct));
+                : TranslateLineAsync(l, MapLanguageCode(sourceLang), MapLanguageCode(userLang), ct));
         var results = await Task.WhenAll(tasks);
         return string.Join("\n", results);
     }
@@ -58,7 +59,7 @@ public sealed class MyMemoryTranslationService : ITranslationService
     // 토큰 형식 — 음차되지 않고 라틴으로 보존됨이 실측된 자음+숫자형. 인덱스로 다중 용어를 구분.
     internal static string MaskToken(int index) => $"qzxk{index}wq";
 
-    private async Task<string> TranslateLineAsync(string line, string source, CancellationToken ct)
+    private async Task<string> TranslateLineAsync(string line, string source, string target, CancellationToken ct)
     {
         var terms = new List<string>();  // 토큰 인덱스 → 한국어 용어
         var masked = TagRegex.Replace(line, m =>
@@ -67,9 +68,11 @@ public sealed class MyMemoryTranslationService : ITranslationService
             return MaskToken(terms.Count - 1);
         });
 
+        masked = WebUtility.HtmlDecode(masked);  // 채팅 텍스트의 XML 이스케이프를 원래 글자로 (이 엔진은 태그 처리를 하지 않는다)
+
         // 토큰을 빼면 번역할 텍스트가 없는 줄(태그만 있음)은 API 생략 — 불필요한 호출 방지
         var hasText = !string.IsNullOrWhiteSpace(MaskRegex.Replace(masked, " "));
-        var translated = hasText ? await CallAsync(masked, source, "ko", ct) : masked;
+        var translated = hasText ? await CallAsync(masked, source, target, ct) : masked;
 
         return Restore(translated, terms).Trim();
     }
@@ -99,26 +102,30 @@ public sealed class MyMemoryTranslationService : ITranslationService
     private const int MAX_CONCURRENCY = 5;
     private const int MAX_QUERY_CHARS = 500;
 
-    public async Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
     {
-        if (texts.Count == 0) return texts;
-
-        var source = MapLanguageCode(sourceLang);
+        var target = MapLanguageCode(userLang);
         using var gate = new SemaphoreSlim(MAX_CONCURRENCY);
-        var tasks = texts.Select(async t =>
+        var tasks = items.Select(async item =>
         {
-            if (string.IsNullOrWhiteSpace(t) || t.Length > MAX_QUERY_CHARS) return t;
+            if (string.IsNullOrWhiteSpace(item.Text)) return item.Text;
+            if (item.Text.Length > MAX_QUERY_CHARS) return ITranslationService.StripXmlTags(item.Text);
             await gate.WaitAsync(ct);
-            try { return await TranslateLineAsync(t, source, ct); }
+            try
+            {
+                return await RequestTimeout.RunAsync(
+                    limit => TranslateLineAsync(item.Text, MapLanguageCode(item.SourceLang), target, limit), ct);
+            }
             finally { gate.Release(); }
         });
         return await Task.WhenAll(tasks);
     }
 
-    public async Task<string> TranslateFromKoreanAsync(string text, string targetLang)
+    public async Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;
-        return await CallAsync(text, "ko", MapLanguageCode(targetLang));
+        return await RequestTimeout.RunAsync(
+            limit => CallAsync(text, MapLanguageCode(userLang), MapLanguageCode(targetLang), limit), ct);
     }
 
     private async Task<string> CallAsync(string text, string from, string to, CancellationToken ct = default)
@@ -167,7 +174,7 @@ public sealed class MyMemoryTranslationService : ITranslationService
 
     // MyMemory는 일일 한도뿐 — 재개 시각은 본문에서 파싱, 없으면 1시간 뒤로 보수적 폴백
     private static TranslationRateLimitException QuotaException(string body) =>
-        new("[MyMemory] 일일 번역 한도를 소진했어요.", ParseNextAvailable(body) ?? DateTime.UtcNow.AddHours(1));
+        new("MyMemory", QuotaKind.Daily, ParseNextAvailable(body) ?? DateTime.UtcNow.AddHours(1));
 
     // "...NEXT AVAILABLE IN 07 HOURS 12 MINUTES..." → 지금부터 그만큼 뒤의 UTC 시각. 없으면 null
     private static DateTime? ParseNextAvailable(string? body)

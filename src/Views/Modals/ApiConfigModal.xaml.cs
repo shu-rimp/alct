@@ -30,7 +30,7 @@ public partial class ApiConfigModal : Window
     private (long count, long limit)? _deeplUsage;
     private bool _deeplUsageFetched;  // 모달 열려있는 동안 탭 전환마다 재조회하지 않도록 캐시
 
-    private static readonly string DeepLGuideUrl   = "https://www.deepl.com/ko";
+    private static string DeepLGuideUrl            => $"https://www.deepl.com/{L.Locale}";
     private static readonly string GeminiGuideUrl  = "https://aistudio.google.com/app/apikey";
     private static readonly string GeminiUsageUrl  = "https://aistudio.google.com/rate-limit";
     private static readonly string LangblyGuideUrl = "https://langbly.com/signup";
@@ -38,7 +38,8 @@ public partial class ApiConfigModal : Window
     // 번역 서비스 데이터 사용에 대한 전체 내용 — 현재는 GitHub의 개인정보 처리방침(PRIVACY.md) 데이터 사용 섹션. 홈페이지 생기면 교체.
     private static readonly string TermsUrl = "https://github.com/shu-rimp/alct/blob/main/PRIVACY.md#3-번역-서비스의-데이터-사용";
 
-    public ApiConfigModal(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
+    public ApiConfigModal(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail,
+        TranslationEngine initialEngine = TranslationEngine.MyMemory)
     {
         InitializeComponent();
         DeepLApiKey   = deepLKey;
@@ -48,7 +49,7 @@ public partial class ApiConfigModal : Window
         _deeplState   = string.IsNullOrEmpty(deepLKey)   ? KeyState.None : KeyState.Valid;
         _geminiState  = string.IsNullOrEmpty(geminiKey)  ? KeyState.None : KeyState.Valid;
         _langblyState = string.IsNullOrEmpty(langblyKey) ? KeyState.None : KeyState.Valid;
-        Loaded += (_, _) => SelectEngine(TranslationEngine.MyMemory);
+        Loaded += (_, _) => SelectEngine(initialEngine);
     }
 
     private void SelectEngine(TranslationEngine engine)
@@ -71,11 +72,11 @@ public partial class ApiConfigModal : Window
         EmailBox.Visibility      = Visibility.Collapsed;
         KeyShareNotice.Visibility = Visibility.Visible;
         GuideLinkBtn.Visibility  = Visibility.Visible;
-        ApiKeyPlaceholder.Text   = "붙여넣기 버튼 클릭";
+        ApiKeyPlaceholder.Text   = L.T("Engine.PastePlaceholder");
 
         if (engine == TranslationEngine.MyMemory)
         {
-            KeyLabel.Text            = "MyMemory 이메일 (선택)";
+            KeyLabel.Text            = L.T("Engine.MyMemoryLabel");
             EmailBox.Text            = MyMemoryEmail;
             ApiKeyBox.Visibility     = Visibility.Collapsed;
             EmailBox.Visibility      = Visibility.Visible;
@@ -85,67 +86,67 @@ public partial class ApiConfigModal : Window
             UsageLinkBtn.Visibility  = Visibility.Collapsed;
             UsageHint.Visibility     = Visibility.Collapsed;
             ApiKeyPlaceholder.Text   = "you@example.com";
-            GuideTitle.Text          = "이메일 등록 안내";
+            GuideTitle.Text          = L.T("Engine.MyMemoryGuide");
             GuideSteps.ItemsSource = new[]
             {
-                new GuideStep("•", "이메일을 입력하면 일일 번역 한도가 5,000자 → 50,000자로 늘어나요."),
-                new GuideStep("•", "입력하지 않아도 기본 한도(5,000자)로 바로 사용할 수 있어요."),
+                new GuideStep("•", L.T("Engine.MyMemoryStep1")),
+                new GuideStep("•", L.T("Engine.MyMemoryStep2")),
             };
             WarnBox.Visibility = Visibility.Collapsed;
         }
         else if (engine == TranslationEngine.DeepL)
         {
-            KeyLabel.Text        = "DeepL API 키";
+            KeyLabel.Text        = L.T("Engine.DeepLLabel");
             ApiKeyBox.Password   = DeepLApiKey;
-            GuideTitle.Text      = "무료 키 발급 방법";
-            GuideLinkBtn.Content = "🔗 DeepL 키 발급하기";
+            GuideTitle.Text      = L.T("Engine.FreeKeyGuide");
+            GuideLinkBtn.Content = L.T("Engine.DeepLLink");
             GuideSteps.ItemsSource = new[]
             {
-                new GuideStep("1", "DeepL 홈페이지에서 회원 가입해 주세요."), 
-                new GuideStep("2", "[API 플랜] - Developer 플랜(무료)을 구독해 주세요."), 
-                new GuideStep("3", "[계정] - [API 키 & 한도] - [키 생성 +] 으로 API 키를 발급받아 주세요."),
-                new GuideStep("4", "키를 복사한 후, '붙여넣기' 버튼을 클릭해 주세요."),
+                new GuideStep("1", L.T("Engine.DeepLStep1")),
+                new GuideStep("2", L.T("Engine.DeepLStep2")),
+                new GuideStep("3", L.T("Engine.DeepLStep3")),
+                new GuideStep("4", L.T("Engine.CopyPasteStep")),
             };
-            WarnText.Text = "⚠️ Developer 플랜(무료)도 카드 등록을 요구하지만, 청구되지 않아요.";
+            WarnText.Text = L.T("Engine.DeepLWarning");
             WarnBox.Visibility = Visibility.Visible;
             UsageLinkBtn.Visibility = Visibility.Collapsed;  // DeepL은 모달 내 사용량 게이지로 대체 
             UsageHint.Visibility = Visibility.Collapsed;
         }
         else if (engine == TranslationEngine.Gemini)
         {
-            KeyLabel.Text        = "Gemini API 키";
+            KeyLabel.Text        = L.T("Engine.GeminiLabel");
             ApiKeyBox.Password   = GeminiApiKey;
-            GuideTitle.Text      = "무료 키 발급 방법";
-            GuideLinkBtn.Content = "🔗 Gemini 키 발급하기";
-            UsageLinkBtn.Content = "🔗 API 사용량 확인";
+            GuideTitle.Text      = L.T("Engine.FreeKeyGuide");
+            GuideLinkBtn.Content = L.T("Engine.GeminiLink");
+            UsageLinkBtn.Content = L.T("Engine.GeminiUsageLink");
             UsageLinkBtn.Visibility = Visibility.Visible;
             GuideSteps.ItemsSource = new[]
             {
-                new GuideStep("1", "Google 계정으로 AI Studio에 로그인해 주세요."),
-                new GuideStep("2", "화면 좌측 하단 4번째 키모양 버튼(Get API key)을 클릭해 주세요."),
-                new GuideStep("3", "표시된 목록에서 우측 1번째 복사모양 버튼(API 키 복사)을 클릭해 주세요."),
-                new GuideStep("4", "키를 복사한 후, '붙여넣기' 버튼을 클릭해 주세요."),
+                new GuideStep("1", L.T("Engine.GeminiStep1")),
+                new GuideStep("2", L.T("Engine.GeminiStep2")),
+                new GuideStep("3", L.T("Engine.GeminiStep3")),
+                new GuideStep("4", L.T("Engine.CopyPasteStep")),
             };
-            UsageHint.Guide = "기간을 1일로 설정하고, RPD값을 확인하면 돼요. 오늘 한도를 다 소진했어도, 내일 다시 사용할 수 있어요.";
+            UsageHint.Guide = L.T("Engine.GeminiUsageHint");
             UsageHint.Visibility = Visibility.Visible;
             WarnBox.Visibility = Visibility.Collapsed;
         }
         else
         {
-            KeyLabel.Text        = "Langbly API 키";
+            KeyLabel.Text        = L.T("Engine.LangblyLabel");
             ApiKeyBox.Password   = LangblyApiKey;
-            GuideTitle.Text      = "키 발급 방법";
-            GuideLinkBtn.Content = "🔗 Langbly 가입 페이지 열기";
-            UsageLinkBtn.Content = "🔗 대시보드 열기";
+            GuideTitle.Text      = L.T("Engine.KeyGuide");
+            GuideLinkBtn.Content = L.T("Engine.LangblyLink");
+            UsageLinkBtn.Content = L.T("Engine.LangblyUsageLink");
             UsageLinkBtn.Visibility = Visibility.Visible;
             GuideSteps.ItemsSource = new[]
             {
-                new GuideStep("1", "Langbly에 가입하고 카드를 등록해 주세요."),
-                new GuideStep("2", "대시보드에서 API 키를 발급받아 주세요."),
-                new GuideStep("3", "지출 한도를 설정해 예상치 못한 청구를 방지하세요."),
-                new GuideStep("4", "키를 복사한 후, '붙여넣기' 버튼을 클릭해 주세요."),
+                new GuideStep("1", L.T("Engine.LangblyStep1")),
+                new GuideStep("2", L.T("Engine.LangblyStep2")),
+                new GuideStep("3", L.T("Engine.LangblyStep3")),
+                new GuideStep("4", L.T("Engine.CopyPasteStep")),
             };
-            WarnText.Text = "⚠️ 사용량에 따라 요금이 청구돼요. 대시보드에서 지출 한도를 설정할 수 있어요.";
+            WarnText.Text = L.T("Engine.LangblyWarning");
             WarnBox.Visibility = Visibility.Visible;
             UsageHint.Visibility = Visibility.Collapsed;
         }
@@ -186,22 +187,22 @@ public partial class ApiConfigModal : Window
                 break;
             case KeyState.Testing:
                 KeyValidLabel.Visibility = Visibility.Visible;
-                KeyValidLabel.Text       = "🔍 검증 중...";
+                KeyValidLabel.Text       = L.T("Engine.KeyChecking");
                 KeyValidLabel.Foreground = (WpfBrushBase)FindResource("TextSecondaryBrush");
                 break;
             case KeyState.Valid:
                 KeyValidLabel.Visibility = Visibility.Visible;
-                KeyValidLabel.Text       = "✓ 유효한 키예요";
+                KeyValidLabel.Text       = L.T("Engine.KeyValid");
                 KeyValidLabel.Foreground = new WpfBrush(WpfColor.FromRgb(0x4a, 0xde, 0x80));
                 break;
             case KeyState.Invalid:
                 KeyValidLabel.Visibility = Visibility.Visible;
-                KeyValidLabel.Text       = "✗ 유효하지 않은 키예요";
+                KeyValidLabel.Text       = L.T("Engine.KeyInvalid");
                 KeyValidLabel.Foreground = (WpfBrushBase)FindResource("TextWarnBrush");
                 break;
             case KeyState.NetworkError:
                 KeyValidLabel.Visibility = Visibility.Visible;
-                KeyValidLabel.Text       = "⚠ 일시적 오류예요. 잠시 후 다시 시도해주세요";
+                KeyValidLabel.Text       = L.T("Engine.KeyError");
                 KeyValidLabel.Foreground = (WpfBrushBase)FindResource("TextWarnBrush");
                 break;
         }
@@ -318,7 +319,7 @@ public partial class ApiConfigModal : Window
         }
         var (count, limit) = usage.Value;
         var ratio = Math.Clamp((double)count / limit, 0, 1);
-        UsageText.Text = $"{count:N0} / {limit:N0}자 ({ratio:P1})";
+        UsageText.Text = L.T("Engine.UsageValue", count, limit, ratio);
         UsageFillCol.Width = new GridLength(ratio, GridUnitType.Star);
         UsageRestCol.Width = new GridLength(1 - ratio, GridUnitType.Star);
         UsageFill.Background = new WpfBrush(ratio switch

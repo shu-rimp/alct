@@ -1,3 +1,4 @@
+using AlctClient.Utils;
 using AlctClient.Core;
 using System.Windows;
 using System.Windows.Input;
@@ -31,7 +32,7 @@ public partial class HotkeyRecorderModal : Window
         VKey = currentVKey;
         _otherModifiers = otherModifiers;
         _otherVKey = otherVKey;
-        SubtitleText.Text = $"{title} 단축키를 입력하세요.";
+        SubtitleText.Text = L.T("Hotkey.Prompt", title);
         HotkeyDisplay.Text = HotkeyManager.FormatHotkey(currentModifiers, currentVKey);
         SetHint(false, null);
     }
@@ -98,21 +99,21 @@ public partial class HotkeyRecorderModal : Window
         if (mods == 0 && IsAlphanumericKey(key))
         {
             ConfirmButton.IsEnabled = false;
-            SetHint(true, "알파벳/숫자 키는 조합키(Ctrl / Alt / Shift)와 함께 눌러 주세요.");
+            SetHint(true, L.T("Hotkey.NeedModifier"));
             return;
         }
 
         if (BlockedCombos.Contains((mods, vkey)))
         {
             ConfirmButton.IsEnabled = false;
-            SetHint(true, "시스템 기본 단축키(복사/붙여넣기 등)와 충돌해요. 다른 조합을 선택해 주세요.");
+            SetHint(true, L.T("Hotkey.Blocked"));
             return;
         }
 
         if (mods == _otherModifiers && vkey == _otherVKey)
         {
             ConfirmButton.IsEnabled = false;
-            SetHint(true, $"다른 단축키({HotkeyManager.FormatHotkey(_otherModifiers, _otherVKey)})와 중복돼요. 다른 조합을 선택해 주세요.");
+            SetHint(true, L.T("Hotkey.Conflict", HotkeyManager.FormatHotkey(_otherModifiers, _otherVKey)));
             return;
         }
 
@@ -137,7 +138,7 @@ public partial class HotkeyRecorderModal : Window
         HintText.Foreground = isError
             ? (System.Windows.Media.Brush)FindResource("TextDangerBrush")
             : (System.Windows.Media.Brush)FindResource("TextMutedBrush");
-        HintText.Text = message ?? "조합키(Ctrl / Alt / Shift)를 함께 누르거나, F1~F24 단독으로 설정할 수 있어요.";
+        HintText.Text = message ?? L.T("Hotkey.Hint");
     }
 
     private static bool IsModifierKey(Key key) =>

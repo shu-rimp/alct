@@ -34,7 +34,8 @@ public class TrayIconManager : IDisposable
     {
         var menu = new ContextMenuStrip();
 
-        var exit = new ToolStripMenuItem("종료");
+        var exit = new ToolStripMenuItem(L.T("App.Exit"));
+        L.LocaleChanged += () => exit.Text = L.T("App.Exit");
         exit.Click += (_, _) =>
             System.Windows.Application.Current.Dispatcher.Invoke(
                 () => ExitRequested?.Invoke());

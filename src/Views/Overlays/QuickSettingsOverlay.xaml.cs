@@ -1,3 +1,4 @@
+using AlctClient.Core;
 using AlctClient.Utils;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -150,6 +151,7 @@ public partial class QuickSettingsOverlay : Window
         BtnJa.IsChecked = bcp47 == "ja-JP";
         BtnZh.IsChecked = bcp47 == "zh-CN";
         BtnEn.IsChecked = bcp47 == "en-US";
+        BtnKo.IsChecked = bcp47 == "ko-KR";
         LangLabel.Text = ToShortLabel(bcp47);
         _suppressEvents = false;
     }
@@ -161,6 +163,23 @@ public partial class QuickSettingsOverlay : Window
         _suppressEvents = false;
     }
 
+    // 자동 감지가 PC 소리를 보내고 있는지. 게임 중에도 알 수 있게 접힌 상태에서는 점으로, 펼치면 글로 보여준다
+    public void SetAutoCaptionStatus(AutoCaptionStatus status)
+    {
+        var (brush, text, tip) = status switch
+        {
+            AutoCaptionStatus.Sending  => ("TextDangerBrush", "AutoStatus.Sending", "AutoStatus.SendingTip"),
+            AutoCaptionStatus.Retrying => ("TextWarnBrush", "AutoStatus.Retrying", "AutoStatus.RetryingTip"),
+            AutoCaptionStatus.NeedKey  => ("TextWarnBrush", "AutoStatus.NeedKey", "Source.NoKey"),
+            _                          => ("", "", ""),
+        };
+        AutoStatusDot.Visibility = AutoStatusText.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
+        if (text == "") return;
+        AutoStatusDot.Fill = AutoStatusText.Foreground = (WpfBrushBase)FindResource(brush);
+        AutoStatusDot.SetResourceReference(ToolTipProperty, tip);
+        AutoStatusText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, text);
+    }
+
     private static readonly DoubleAnimation BusySpinAnimation =
         new(0, 360, TimeSpan.FromSeconds(0.85)) { RepeatBehavior = RepeatBehavior.Forever };
 
@@ -168,7 +187,7 @@ public partial class QuickSettingsOverlay : Window
     // 시각적 피드백 + 전환 중 연타를 막는다. 전환 시간 자체는 줄이지 못함.
     public void SetBusy(bool busy) => Dispatcher.Invoke(() =>
     {
-        BtnJa.IsEnabled = BtnZh.IsEnabled = BtnEn.IsEnabled = BtnCaption.IsEnabled = !busy;
+        BtnJa.IsEnabled = BtnZh.IsEnabled = BtnEn.IsEnabled = BtnKo.IsEnabled = BtnCaption.IsEnabled = !busy;
         if (busy)
         {
             LangLabel.Visibility = Visibility.Collapsed;
@@ -188,6 +207,7 @@ public partial class QuickSettingsOverlay : Window
         "ja-JP" => "JP",
         "zh-CN" => "CN",
         "en-US" => "EN",
+        "ko-KR" => "KR",
         _ => "?"
     };
 
