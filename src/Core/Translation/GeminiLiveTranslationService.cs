@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -23,14 +24,18 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
     public const string BidiEndpoint =
         "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
-    // 음성 자막용 시스템 프롬프트 — 한 줄 입력 → 한 줄 한국어. REST 쪽 fps 채팅 프롬프트와 달리 실시간 발화에 맞춤.
+    // 음성 자막용 시스템 프롬프트 — 한 줄 입력 → 한 줄 번역. 도착 언어는 요청마다 지정해 내 언어가 바뀌어도
+    // 세션을 다시 열지 않는다. REST 쪽 fps 채팅 프롬프트와 달리 실시간 발화에 맞춤.
     private const string SystemPrompt =
         "You are a translation engine for live fps-game speech subtitles. The input is one line of transcribed speech " +
         "that may contain slang, abbreviations, unstable pronunciation or several speakers and languages mixed together. Translate it into natural, " +
-        "concise Korean suitable for a subtitle. Output only the Korean translation, nothing else.";
+        "concise text in the target language specified in each message, suitable for a subtitle. Output only the translation, nothing else.";
 
     private const int ReceiveBufferSize = 32768;
     private const int TurnTimeoutMs = 8000;       // 한 턴 응답 대기 상한 — 막히면 예외로 끊어 자막 큐가 멈추지 않게
+    // 번역문이 다 왔는데도 turnComplete가 10초 넘게 오지 않는 문장이 있다(모델이 소리만 계속 만든다).
+    // 번역문이 이만큼 더 늘지 않으면 다 온 것으로 본다. 정상 턴은 마지막 글자 뒤 1.5초 안에 끝난다.
+    private const int TextSettledMs = 2000;
     private const int ConnectTimeoutMs = 5000;    // 소켓 연결 상한 — ConnectAsync에는 자체 타임아웃이 없다
     private const int TotalBudgetMs = 20000;      // 재시도까지 포함한 한 호출의 총 상한
     private const long RecycleTokenThreshold = 24000;  // 32k 컨텍스트 창을 넘기 전에 세션 재생성(누적 히스토리 차단)
@@ -58,41 +63,33 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         _endpoint = new Uri($"{endpoint}?key={Uri.EscapeDataString(apiKey)}");
     }
 
-    // 프롬프트의 타깃 언어명 — REST 엔진과 동일하게 영어명을 써 입력에 섞인 한국어와의 충돌을 피한다.
-    public string MapLanguageCode(string bcp47) => bcp47 switch
-    {
-        "ja-JP" => "Japanese",
-        "zh-CN" => "Simplified Chinese",
-        "en-US" => "English",
-        _       => bcp47,
-    };
+    public string MapLanguageCode(string bcp47) => ITranslationService.EnglishName(bcp47);
 
-    public async Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+    public async Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
 
         var contextBlock = string.IsNullOrWhiteSpace(context)
             ? ""
             : $"Recent utterances for context (reference only, do NOT translate):\n{context}\n\n";
-        var userContent = $"{contextBlock}Translate this line to Korean:\n\n{ITranslationService.StripXmlTags(text)}";
+        var userContent = $"{contextBlock}Translate this line to {MapLanguageCode(userLang)}:\n\n{ITranslationService.StripXmlTags(text)}";
 
         return await SendTurnWithRetryAsync(userContent, ct);
     }
 
-    public async Task<string> TranslateFromKoreanAsync(string text, string targetLang)
+    public async Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
         var userContent = $"Translate the following text into {MapLanguageCode(targetLang)}, preserving every sentence. Output only the translation:\n\n{text}";
-        return await SendTurnWithRetryAsync(userContent, CancellationToken.None);
+        return await SendTurnWithRetryAsync(userContent, ct);
     }
 
     // 음성 전용 엔진이라 배치 경로는 실사용되지 않지만 인터페이스 충족을 위해 줄별로 처리(1:1 보존).
-    public async Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
     {
-        if (texts.Count == 0 || string.IsNullOrEmpty(_apiKey)) return texts;
-        var results = new List<string>(texts.Count);
-        foreach (var t in texts)
-            results.Add(string.IsNullOrWhiteSpace(t) ? t : await TranslateToKoreanAsync(t, sourceLang, null, ct));
+        var results = new List<string>(items.Count);
+        foreach (var item in items)
+            results.Add(await TranslateToUserAsync(item.Text, item.SourceLang, userLang, null, ct));
         return results;
     }
 
@@ -141,19 +138,24 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TurnTimeoutMs);
+        var turnClock = Stopwatch.StartNew();
 
         var sb = new StringBuilder();
         while (true)
         {
-            using var doc = await ReceiveJsonAsync(timeout.Token);
+            using var doc = await ReceiveUnlessSettledAsync(sb.Length > 0, timeout.Token, ct);
+            if (doc is null) break;
             var root = doc.RootElement;
 
             if (root.TryGetProperty("serverContent", out var server))
             {
                 // 텍스트는 모델 음성의 전사(outputTranscription)로 들어온다. modelTurn.parts는 오디오(inlineData)라 버린다.
                 if (server.TryGetProperty("outputTranscription", out var transcript)
-                    && transcript.TryGetProperty("text", out var tt) && tt.ValueKind == JsonValueKind.String)
-                    sb.Append(tt.GetString());
+                    && transcript.TryGetProperty("text", out var tt) && tt.GetString() is { Length: > 0 } text)
+                {
+                    sb.Append(text);
+                    timeout.CancelAfter(Math.Clamp(TurnTimeoutMs - (int)turnClock.ElapsedMilliseconds, 0, TextSettledMs));
+                }
 
                 // turnComplete만이 진짜 종료 신호. generationComplete는 그 직전에 별도 프레임으로 오므로
                 // 여기서 끊으면 turnComplete 프레임이 버퍼에 남아 다음 턴이 그걸 먼저 읽는다(한 턴씩 밀림).
@@ -176,6 +178,22 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         }
 
         return sb.ToString().Trim();
+    }
+
+    // 번역문을 이미 받았는데 기다리는 시간이 끝나면 null — 받은 것을 그대로 쓴다.
+    // 그 세션은 버린다. 남겨두면 이 턴의 나머지 응답이 다음 문장의 번역으로 읽힌다.
+    private async Task<JsonDocument?> ReceiveUnlessSettledAsync(bool hasText, CancellationToken timeout, CancellationToken ct)
+    {
+        try
+        {
+            return await ReceiveJsonAsync(timeout);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or WebSocketException
+                                   && hasText && timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            ResetSocket();
+            return null;
+        }
     }
 
     // 지연 연결 + 세션 재사용. 토큰 임계 초과 또는 goAway 재생성 요청이면 먼저 끊어 새 세션으로 다시 연다.
@@ -203,7 +221,7 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         }
 
         // 이 모델은 네이티브 오디오 전용 — 응답 모달리티가 AUDIO만 허용된다(TEXT 불가).
-        // 텍스트 자막이 필요하므로 outputAudioTranscription을 켜서, 모델이 말한 한국어를 전사한 텍스트
+        // 텍스트 자막이 필요하므로 outputAudioTranscription을 켜서, 모델이 말한 번역을 전사한 텍스트
         // (serverContent.outputTranscription.text)를 읽고 오디오 자체는 버린다.
         var setup = new
         {
@@ -277,7 +295,7 @@ public sealed class GeminiLiveTranslationService : ITranslationService, IDisposa
         if (reason.Contains("quota", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("exhausted", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("RESOURCE_EXHAUSTED", StringComparison.OrdinalIgnoreCase))
-            return new TranslationRateLimitException("[Gemini Live] 번역 한도를 소진했어요.", DateTime.UtcNow.AddSeconds(60));
+            return new TranslationRateLimitException("Gemini Live", QuotaKind.Minute, DateTime.UtcNow.AddSeconds(60));
         return new WebSocketException($"Gemini Live closed: {result.CloseStatus} {reason}");
     }
 

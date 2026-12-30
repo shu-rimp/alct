@@ -60,7 +60,7 @@ public partial class ChatTranslationOverlay : Window
     // ── 공개 API ─────────────────────────────────────────────────────────
 
     // 캡처 직후 "번역 중" 표시. 창을 캡처 영역에 맞추고 이전 결과는 비운다.
-    public void ShowLoading(Rectangle captureRegion, string message = "번역 중…")
+    public void ShowLoading(Rectangle captureRegion)
     {
         Dispatcher.Invoke(() =>
         {
@@ -68,7 +68,7 @@ public partial class ChatTranslationOverlay : Window
             RegionCanvas.Children.Clear();  // 보여주기 전에 이전 결과를 치운다 — Show() 직후 옛 결과가 한 프레임 깜빡이는 것 방지
             _hint.Hide();
             SpinnerBox.Visibility = Visibility.Visible;
-            StatusText.Text = message;
+            StatusText.Text = L.T("Notice.Translating");
             StatusPill.Visibility = Visibility.Collapsed;  // 위치를 잡은 뒤 노출 — 스피너가 옛 위치에서 깜빡이지 않도록
             Show();
             PositionWindow(captureRegion);

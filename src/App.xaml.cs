@@ -1,3 +1,4 @@
+using AlctClient.Core;
 using AlctClient.Utils;
 using AlctClient.Views.Windows;
 using System.Threading;
@@ -46,6 +47,7 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(
             System.Windows.Media.Color.FromRgb(0x8B, 0x7C, 0xF8));
+        L.SetLocale(UserSettingsService.Load().EffectiveUiLanguage);  // MainWindow가 창들을 만들기 전에
         new MainWindow().Show();
     }
 

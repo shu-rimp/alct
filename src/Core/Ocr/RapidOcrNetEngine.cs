@@ -14,6 +14,8 @@ internal sealed class RapidOcrNetEngine : IOcrEngine
 
     private readonly RapidOcr _ocr;
 
+    public bool SupportsKorean => false;  // 번들 모델의 문자표에 한글이 없다
+
     public RapidOcrNetEngine(string detPath, string clsPath, string recPath, string keysPath)
     {
         _ocr = new RapidOcr();

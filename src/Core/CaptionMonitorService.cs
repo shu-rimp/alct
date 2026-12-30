@@ -51,6 +51,10 @@ public sealed class CaptionMonitorService : IDisposable
     private string _lastFiredLine = "";
     private DateTime _lastFiredTime = DateTime.MinValue;
 
+    // Live Captions 창 대신 읽을 글과, 문장 부호 없이 멈춘 말을 기다리는 시간. 기본값이면 Live Captions를 읽는다
+    private readonly Func<string?> _readText;
+    private readonly int _unfinishedPauseMs;
+
     private CancellationTokenSource? _cts;
     private bool _disposed;
     private AutomationElement? _captionsWindow;
@@ -59,6 +63,12 @@ public sealed class CaptionMonitorService : IDisposable
 
     public event Action<string>? CaptionUpdating;
     public event Action<string>? CaptionStabilized;
+
+    public CaptionMonitorService(Func<string?>? readText = null, int unfinishedPauseMs = DEBOUNCE_MS)
+    {
+        _readText = readText ?? GetLiveCaptionsText;
+        _unfinishedPauseMs = unfinishedPauseMs;
+    }
 
     public void Start()
     {
@@ -84,7 +94,7 @@ public sealed class CaptionMonitorService : IDisposable
         string? initial = null;
         while (!ct.IsCancellationRequested && initial is null)
         {
-            initial = GetLiveCaptionsText();
+            initial = _readText();
             if (initial is null)
             {
                 try { await Task.Delay(POLL_MS, ct); }
@@ -115,7 +125,7 @@ public sealed class CaptionMonitorService : IDisposable
 
     private void Poll()
     {
-        var text = GetLiveCaptionsText();
+        var text = _readText();
         if (text is null) return;
 
         // 요소 재탐색 직후: 무효화 갭에 쌓인 누적 텍스트를 diff로 쏟아내지 않도록 현재 텍스트를 새 기준선으로
@@ -200,7 +210,8 @@ public sealed class CaptionMonitorService : IDisposable
     {
         if (_debounceFired) return;
         if (string.IsNullOrWhiteSpace(_lastPartialLine)) return;
-        if ((DateTime.UtcNow - _lastPartialChangeTime).TotalMilliseconds < DEBOUNCE_MS) return;
+        var pauseMs = IsSentenceEnd(_lastPartialLine[^1]) ? DEBOUNCE_MS : _unfinishedPauseMs;
+        if ((DateTime.UtcNow - _lastPartialChangeTime).TotalMilliseconds < pauseMs) return;
 
         _debounceFired = true;
         TryFireLine(StripCommittedLine(_lastPartialLine));

@@ -26,24 +26,30 @@ public partial class OnboardingWindow : Window
 
     private readonly bool _voiceSupported;
     private readonly bool _installOnly;
+    private readonly bool _replay;       // 도움말에서 다시 열었다 — 도중에 닫아도 앱은 계속 켜져 있다
+    private bool _autoDetectOn;          // 이미 자동 감지를 쓰고 있으면 동의를 다시 묻지 않는다
     private readonly uint _captureMods;
     private readonly uint _captureVKey;
     private readonly uint _inputMods;
     private readonly uint _inputVKey;
 
-    private readonly Dictionary<string, bool> _installStatus = new()
-    {
-        ["ja-JP"] = false,
-        ["zh-CN"] = false,
-    };
+    private string _sourceLang;
+    private bool _packInstalled;
+
+    private string _deepLKey = "", _geminiKey = "", _langblyKey = "", _myMemoryEmail = "";
 
     private DispatcherTimer? _pollTimer;
 
     public event Action<string, string, string, string>? ApiKeysRegistered;
+    public event Action<string>? UiLanguageSelected;
+    public event Action<string>? SourceLangSelected;
+    public event Action? AutoDetectAgreed;
+    public event Action? ManualVoiceSelected;
     public event Action? OnboardingCompleted;
 
-    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey)
+    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang, string userLang, bool replay = false)
     {
+        _replay = replay;
         _voiceSupported = WindowsApiHelper.IsLiveCaptionSupported();
         _installOnly    = false;
         InitializeComponent();
@@ -51,19 +57,66 @@ public partial class OnboardingWindow : Window
         _captureVKey = captureVKey;
         _inputMods   = inputMods;
         _inputVKey   = inputVKey;
+        _sourceLang  = sourceLang;
+        SetLanguages(sourceLang, userLang);
+        foreach (var button in UiLangPanel.Children.OfType<WpfRadioButton>())
+            button.IsChecked = button.Tag as string == L.Locale;
+        if (!_voiceSupported)  // Windows 10 — 자동 감지만 쓸 수 있다
+        {
+            VoiceSourceManual.IsEnabled = false;
+            VoiceSourceManual.Opacity = 0.5;
+            VoiceSourceAuto.IsChecked = true;
+        }
+        if (_replay) CloseBtn.ToolTip = null;
         Loaded += OnWindowLoaded;
     }
 
-    private OnboardingWindow()
+    private OnboardingWindow(string sourceLang)
     {
         _voiceSupported = true;
         _installOnly    = true;
         InitializeComponent();
-        Title = "음성 번역 준비";
+        Title = L.T("Onboarding.PackTitle");
+        _sourceLang = sourceLang;
+        PackLangPanel.Visibility = Visibility.Collapsed;
+        PackGuide.Text = L.T("Onboarding.PackInstall");
         Loaded += OnWindowLoaded;
     }
 
-    public static OnboardingWindow ForLanguagePackInstall() => new();
+    public static OnboardingWindow ForLanguagePackInstall(string sourceLang) => new(sourceLang);
+
+    public void SetAutoDetect(bool on)
+    {
+        _autoDetectOn = on;
+        if (on) VoiceSourceAuto.IsChecked = true;
+    }
+
+    // 이미 저장된 키 — 키 입력 창에 그대로 보여주고, 있으면 다시 묻지 않는다
+    public void SetApiKeys(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)
+    {
+        _deepLKey = deepLKey;
+        _geminiKey = geminiKey;
+        _langblyKey = langblyKey;
+        _myMemoryEmail = myMemoryEmail;
+    }
+
+    // 상대 언어 후보에서 내 언어는 뺀다
+    public void SetLanguages(string sourceLang, string userLang)
+    {
+        _sourceLang = sourceLang;
+        foreach (var button in new[] { PackJa, PackZh, PackEn, PackKo })
+        {
+            var lang = button.Tag as string;
+            button.IsChecked = lang == sourceLang;
+            button.Visibility = lang == userLang ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void OnUiLangChecked(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded && (sender as FrameworkElement)?.Tag is string locale && locale != L.Locale)
+            UiLanguageSelected?.Invoke(locale);
+    }
 
     private async Task LoadLogoAsync()
     {
@@ -90,9 +143,6 @@ public partial class OnboardingWindow : Window
 
         ChatHotkeyLabel.Text  = HotkeyManager.FormatHotkey(_captureMods, _captureVKey);
         InputHotkeyLabel.Text = HotkeyManager.FormatHotkey(_inputMods, _inputVKey);
-
-        if (!_voiceSupported)
-            Dot4.Visibility = Visibility.Collapsed;
 
         LoadDemoVideo(ChatDemoMedia,  "chat-translation-demo.mp4");
         LoadDemoVideo(InputDemoMedia, "input-translation-demo.mp4");
@@ -144,8 +194,7 @@ public partial class OnboardingWindow : Window
         var active   = (SolidColorBrush)FindResource("AccentBrush");
         var inactive = (SolidColorBrush)FindResource("TextMutedBrush");
         int activeDot = DotMap[step];
-        int dotCount = _voiceSupported ? 5 : 4;
-        for (int i = 0; i < dotCount; i++)
+        for (int i = 0; i < _dots.Length; i++)
             _dots[i].Fill = i == activeDot ? active : inactive;
     }
 
@@ -168,8 +217,7 @@ public partial class OnboardingWindow : Window
 
     private void OnInputBack(object sender, RoutedEventArgs e) => GoToStep(STEP_CHAT);
 
-    private void OnInputNext(object sender, RoutedEventArgs e)
-        => GoToStep(_voiceSupported ? STEP_VOICE : STEP_DONE);
+    private void OnInputNext(object sender, RoutedEventArgs e) => GoToStep(STEP_VOICE);
 
     private void OnInputMediaEnded(object sender, RoutedEventArgs e)
     {
@@ -181,7 +229,22 @@ public partial class OnboardingWindow : Window
 
     private void OnVoiceBack(object sender, RoutedEventArgs e) => GoToStep(STEP_INPUT);
     private void OnVoiceSkip(object sender, RoutedEventArgs e) => GoToStep(STEP_DONE);
-    private void OnVoiceSetup(object sender, RoutedEventArgs e) => GoToStep(STEP_VOICE_SETUP);
+
+    private void OnVoiceNext(object sender, RoutedEventArgs e)
+    {
+        if (VoiceSourceAuto.IsChecked != true) { GoToStep(STEP_VOICE_SETUP); return; }
+
+        // 자동 감지는 PC 소리를 구글로 보내므로 동의와 키가 모두 있어야 켜진다. 하나라도 없으면 이 화면에 남는다.
+        bool needsKey = string.IsNullOrWhiteSpace(_geminiKey);
+        if (!_autoDetectOn && new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true) return;
+        if (needsKey) ShowApiConfig(TranslationEngine.Gemini);
+        bool hasKey = !string.IsNullOrWhiteSpace(_geminiKey);
+        VoiceKeyWarning.Visibility = hasKey ? Visibility.Collapsed : Visibility.Visible;
+        if (!hasKey) return;
+
+        if (!_autoDetectOn) AutoDetectAgreed?.Invoke();
+        GoToStep(STEP_DONE);
+    }
 
     private void OnVoiceMediaEnded(object sender, RoutedEventArgs e)
     {
@@ -213,54 +276,43 @@ public partial class OnboardingWindow : Window
 
     private void ResetVoiceSetupStatus()
     {
-        _installStatus["ja-JP"] = false;
-        _installStatus["zh-CN"] = false;
-
-        JpStatus.Text = ZhStatus.Text = "확인 중...";
-        JpStatus.Foreground = ZhStatus.Foreground =
-            (SolidColorBrush)FindResource("TextMutedBrush");
-        JpIcon.Text = ZhIcon.Text = "○";
-        JpIcon.Foreground = ZhIcon.Foreground =
-            (SolidColorBrush)FindResource("TextMutedBrush");
-        VoiceSetupNextBtn.IsEnabled = false;
+        _packInstalled = false;
+        PackName.Text = L.T("Pack." + LanguagePackService.RequiredPack(_sourceLang));
+        EnglishPackNote.Visibility = _sourceLang == "en-US" ? Visibility.Visible : Visibility.Collapsed;
+        UpdateInstallStatusUI(false, L.T("Onboarding.PackChecking"));
     }
 
+    // 고른 언어의 팩 하나만 확인한다 — 다른 언어를 쓰게 되면 그때 설치를 안내한다
     private async Task PollInstallStatusAsync()
     {
-        var jpTask = LanguagePackService.IsInstalledAsync("ja-JP");
-        var zhTask = LanguagePackService.IsInstalledAsync("zh-CN");
-        await Task.WhenAll(jpTask, zhTask);
+        var lang = _sourceLang;
+        bool installed = await LanguagePackService.IsInstalledAsync(lang);
+        if (lang != _sourceLang) return;  // 확인하는 사이 언어를 바꿨다
 
-        bool jp = jpTask.Result;
-        bool zh = zhTask.Result;
+        if (installed != _packInstalled)
+            Logger.Info("Preflight", $"Language pack status changed — lang={lang}, installed={installed}");
+        _packInstalled = installed;
 
-        bool jpChanged = jp != _installStatus["ja-JP"];
-        bool zhChanged = zh != _installStatus["zh-CN"];
-        _installStatus["ja-JP"] = jp;
-        _installStatus["zh-CN"] = zh;
-
-        if (jpChanged || zhChanged)
-            Logger.Info("Preflight", $"Language pack status changed — ja-JP={jp}, zh-CN={zh}");
-
-        Dispatcher.Invoke(() => UpdateInstallStatusUI(jp, zh));
+        UpdateInstallStatusUI(installed, L.T(installed ? "Onboarding.PackInstalled" : "Onboarding.PackWaiting"));
     }
 
-    private void UpdateInstallStatusUI(bool jp, bool zh)
+    private void UpdateInstallStatusUI(bool installed, string status)
     {
-        var successColor = (SolidColorBrush)FindResource("TextSuccessBrush");
-        var mutedColor   = (SolidColorBrush)FindResource("TextMutedBrush");
+        var brush = (SolidColorBrush)FindResource(installed ? "TextSuccessBrush" : "TextMutedBrush");
+        PackIcon.Text = installed ? "✓" : "○";
+        PackIcon.Foreground = brush;
+        PackStatus.Text = status;
+        PackStatus.Foreground = brush;
+        VoiceSetupNextBtn.IsEnabled = installed;
+    }
 
-        JpIcon.Text       = jp ? "✓" : "○";
-        JpIcon.Foreground = jp ? successColor : mutedColor;
-        JpStatus.Text     = jp ? "설치 확인됨" : "설치 대기 중";
-        JpStatus.Foreground = jp ? successColor : mutedColor;
-
-        ZhIcon.Text       = zh ? "✓" : "○";
-        ZhIcon.Foreground = zh ? successColor : mutedColor;
-        ZhStatus.Text     = zh ? "설치 확인됨" : "설치 대기 중";
-        ZhStatus.Foreground = zh ? successColor : mutedColor;
-
-        VoiceSetupNextBtn.IsEnabled = jp && zh;
+    private void OnPackLangChecked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || (sender as FrameworkElement)?.Tag is not string lang || lang == _sourceLang) return;
+        _sourceLang = lang;
+        SourceLangSelected?.Invoke(lang);
+        ResetVoiceSetupStatus();
+        _ = PollInstallStatusAsync();
     }
 
     private void OnOpenLiveCaptions(object sender, RoutedEventArgs e) => LaunchLiveCaptions();
@@ -271,15 +323,22 @@ public partial class OnboardingWindow : Window
         GoToStep(STEP_VOICE);
     }
 
-    private void OnVoiceSetupNext(object sender, RoutedEventArgs e) => GoToStep(STEP_DONE);
+    private void OnVoiceSetupNext(object sender, RoutedEventArgs e)
+    {
+        if (!_installOnly) ManualVoiceSelected?.Invoke();
+        GoToStep(STEP_DONE);
+    }
 
     // ── Step 4: Done ──
 
-    private void OnApiUpsellRegister(object sender, RoutedEventArgs e)
+    private void OnApiUpsellRegister(object sender, RoutedEventArgs e) => ShowApiConfig(TranslationEngine.MyMemory);
+
+    private void ShowApiConfig(TranslationEngine initialEngine)
     {
-        var modal = new ApiConfigModal("", "", "", "") { Owner = this };
-        if (modal.ShowDialog() == true)
-            ApiKeysRegistered?.Invoke(modal.DeepLApiKey, modal.GeminiApiKey, modal.LangblyApiKey, modal.MyMemoryEmail);
+        var modal = new ApiConfigModal(_deepLKey, _geminiKey, _langblyKey, _myMemoryEmail, initialEngine) { Owner = this };
+        if (modal.ShowDialog() != true) return;
+        SetApiKeys(modal.DeepLApiKey, modal.GeminiApiKey, modal.LangblyApiKey, modal.MyMemoryEmail);
+        ApiKeysRegistered?.Invoke(_deepLKey, _geminiKey, _langblyKey, _myMemoryEmail);
     }
 
     private void OnComplete(object sender, RoutedEventArgs e)
@@ -340,13 +399,13 @@ public partial class OnboardingWindow : Window
 
     private void OnCloseApp(object sender, RoutedEventArgs e)
     {
-        if (_installOnly) { DialogResult = false; Close(); }
+        if (_installOnly || _replay) { DialogResult = false; Close(); }
         else Application.Current.Shutdown();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (!_installOnly && DialogResult != true)
+        if (!_installOnly && !_replay && DialogResult != true)
             Application.Current.Shutdown();
         base.OnClosing(e);
     }

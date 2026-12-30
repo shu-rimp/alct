@@ -75,7 +75,7 @@ ALCT에 관심 가져주셔서 감사합니다!🙌 버그 제보, 기능 제안
   - 변수: `camelCase`(프라이빗 필드: `_camelCase`) 
   - 상수: `UPPER_SNAKE_CASE`
   - 비동기 메서드는 `Async` 접미사(`TranslateToKoeanAsync`)
-  - 로그 메시지: 영어, UI 문구: 한국어(해요체)
+  - 로그 메시지: 영어, UI 문구: `src/Locales/Strings.*.xaml`의 네 언어를 함께 수정 (한국어는 해요체)
   - 이외 코드/주석 스타일에는 따로 제한을 두지 않습니다.
 
 ## 라이선스

@@ -16,7 +16,9 @@ public static class UserSettingsService
         try
         {
             if (!File.Exists(_path)) return new();
-            return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(_path)) ?? new();
+            var settings = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(_path)) ?? new();
+            settings.Migrate();
+            return settings;
         }
         catch (Exception ex)
         {

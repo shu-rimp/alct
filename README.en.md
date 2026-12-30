@@ -4,7 +4,7 @@
   <img src="src/assets/alct.png" alt="ALCT" width="120" />
 </p>
 <p align="center">
-  <a href="README.md">한국어</a> | <b>English</b>
+  <a href="README.md">한국어</a> | <b>English</b> | <a href="README.ja.md">日本語</a> | <a href="README.zh.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -14,19 +14,19 @@
 </p>
 
 <p align="center">
-  ALCT is a <b>real-time translation overlay</b> that translates foreign text and speech into Korean and displays it over your screen.<br/>
+  ALCT is a <b>real-time translation overlay</b> that translates foreign text and speech into your language and displays it over your screen.<br/>
   Without any tedious steps, it translates voice, text, and input quickly and easily — and works just as well in special environments like online gaming.
 </p>
 
 
-> ALCT translates foreign languages (Japanese · Simplified Chinese · English) **into Korean**. (Support for other languages is under consideration.)
+> ALCT translates between **Korean, Japanese, Simplified Chinese, and English**, and its interface is available in all four. (The game glossary applies only when translating into Korean.)
 
 
 ---
 
 ## Overview
 
-ALCT reads the text (or speech) on your screen and shows a Korean translation as a transparent overlay.
+ALCT reads the text on your screen, listens to speech playing on your PC, and shows a translation as a transparent overlay.
 
 **1. Lightweight** — Translation is handled by external translation-service APIs, and text OCR is designed to run lightly on-device only at the moment you press the hotkey, keeping load to a minimum.
 
@@ -46,10 +46,11 @@ Recorded over 60 minutes of continuous speech, triggering text translation every
 
 > The figures above were measured with every feature enabled; in typical use they are lower.<br/>
 > The mid-graph memory drop on the 'voice mode ON' chart is normal behavior that appears when Live Captions reclaims its own memory. It shows that memory stays within a stable range with no leak even over long sessions.<br/>
+> Auto-detect was not measured.<br/>
 > *CPU/memory figures may vary depending on the measuring PC's specifications.
 </details><br/>
 
-**2. Easy** — So as not to interrupt your existing workflow, tedious steps and UI are kept to a minimum, with a range of customization options for convenience. A guided onboarding on first launch helps you learn how to use it naturally.
+**2. Easy** — So as not to interrupt your existing workflow, tedious steps and UI are kept to a minimum, with a range of customization options for convenience. A guided onboarding on first launch helps you learn how to use it naturally, and the `Help` tab in Settings lets you rewatch the how-to videos or replay the onboarding anytime.
 
 <details>
 <summary>Example screens (expand)</summary>
@@ -60,8 +61,8 @@ A user-flow–based onboarding, plus an intuitive UI for translation language/en
 
 <table>
 <tr>
-<td align="center"><img src="src/assets/settings-1.png" alt="Translation settings" width="330" /></td>
-<td align="center"><img src="src/assets/settings-2.png" alt="Display settings" width="330" /></td>
+<td align="center"><img src="src/assets/settings-1-en.png" alt="Translation settings" width="330" /></td>
+<td align="center"><img src="src/assets/settings-2-en.png" alt="Display settings" width="330" /></td>
 </tr>
 </table>
 
@@ -85,13 +86,26 @@ A translation output example of the default engine (MyMemory) and Gemini. The ga
 
 ## Features
 
-ALCT provides three features.
+ALCT provides three features. Choose their language and your language in the `Translation` tab of Settings.
 
 ### 🎙️ Voice translation
 
-Enable the `Real-time voice translation` toggle and it automatically generates Korean subtitles whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
+Enable the `Live voice translation` toggle and it automatically generates subtitles in your language whenever speech is detected. It groups speech into natural conversational units to translate, and reliably provides subtitles even for fast, continuous speech such as a podcast.
 
-> This feature uses **Windows 11 Live Captions**, so it's only available on **Windows 11 22H2 or later**.
+There are two ways to recognize speech. You pick one during onboarding and can switch anytime in Settings.
+
+| | Choose a language (default) | Auto-detect languages (experimental) |
+|---|---|---|
+| Languages recognized | The one you choose | English, Japanese, Korean and Chinese, told apart automatically |
+| Where speech becomes text | On your PC (Windows Live Captions) | Google Gemini |
+| Windows | Windows 11 22H2 or later | Windows 10 · 11 ※ |
+| Speech pack | Required | Not needed |
+| API key | Optional | Gemini API key required |
+| Translation engine | Your choice | Gemini Live (fixed) |
+
+※ Not yet tested on a Windows 10 PC.
+
+> ⚠️ With auto-detect, **all sound playing on this PC** is sent to Google Gemini with your own API key while voice translation is on. See the [Privacy Policy](PRIVACY.md#4-voice-translation) for details.
 
 <img src="https://github.com/user-attachments/assets/ca5178f4-59cf-4c02-af7e-37e74c02474d" alt="Voice translation demo" width="640" />
 
@@ -102,11 +116,13 @@ Press the hotkey to capture the text region, and the translation is shown as an 
 - **Short press** — translates the saved (or automatic) region.
 - **Long press** — drag to pick the region to translate. (one-time)
 
+Lines already in your language are not translated.
+
 <img src="https://github.com/user-attachments/assets/614161be-6748-4396-8c8e-cfb48583763d" alt="text translation demo" width="640" />
 
 ### ⌨️ Input translation `default: Ctrl+G`
 
-Copy the text you've typed, then press the hotkey and ALCT translates it into the target language and places it on your clipboard. Paste it with `Ctrl+V`.
+Copy the text you've typed, then press the hotkey and ALCT translates it into their language and places it on your clipboard. Paste it with `Ctrl+V`.
 
 > Translation runs only when you press the hotkey, so it doesn't affect your normal copy/paste.
 
@@ -128,12 +144,14 @@ Download the latest **`ALCT.exe`** from the [Releases page](https://github.com/s
 
 ```
 Voice:  Windows Live Captions → UI Automation polling → translation API → subtitle overlay
+        (auto-detect) PC sound → Gemini transcription → language guess per sentence → Gemini Live translation → subtitle overlay
 text:   hotkey → screen capture → on-device OCR → translation API → overlay
-Input:  clipboard (Korean) → translation API → clipboard (translated) → you paste
+Input:  clipboard (your language) → translation API → clipboard (translated) → you paste
 ```
 
 - **OCR** is processed on-device, so the screen image is never transmitted externally.
-- **Translation** uses **your own API key** and is sent directly from the client to the translation service API: MyMemory (default, no key needed), DeepL, Gemini.
+- **Speech** stays on your device with the default method. PC sound is sent to Google Gemini only when you turn on auto-detect.
+- **Translation** is sent directly from the client to the translation service API: MyMemory (default, no key needed), or DeepL and Gemini with **your own API key**.
 - For full details on data handling and privacy, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
 
 ---
@@ -175,7 +193,7 @@ Bug reports, feature ideas, and glossary/code contributions are all welcome — 
 
 ALCT is a non-commercial, open-source personal project provided **"as is"** without any warranty. By installing and using it you are deemed to agree to the terms below.
 
-If you plan to use ALCT in a online gaming context, please review the anti-cheat section below.
+If you plan to use ALCT in an online gaming context, please review the anti-cheat section below.
 
 ### Anti-cheat & game terms of service
 
@@ -194,6 +212,6 @@ That said, this design does **not** guarantee immunity from a particular game's 
 
 ### Data · Disclaimer · Trademarks
 
-- **Data** — No user data is stored. Translation is handled by each translation service using your own API key, and the developer is not part of that path. For details, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
+- **Data** — No user data is stored. Translation (and speech recognition, if you turn on auto-detect) is handled by each external service, and the developer is not part of that path. For details, see the [Privacy Policy (PRIVACY.md)](PRIVACY.md).
 - **Disclaimer** — The developer shall not be liable for any damages arising from the use of, or inability to use, this software.
 - **Trademarks** — ALCT is an unofficial third-party tool and is not affiliated with, sponsored by, or endorsed by Electronic Arts or Respawn. "Apex Legends" and all related trademarks, along with the in-game footage and images used in this README and the onboarding videos, are the property of their respective owners.

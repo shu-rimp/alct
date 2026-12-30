@@ -18,7 +18,7 @@ public partial class UpdateModal : Window
         var asm = Assembly.GetExecutingAssembly().GetName().Version;
         CurrentVersionText.Text = asm is not null
             ? $"{asm.Major}.{asm.Minor}.{Math.Max(asm.Build, 0)}"
-            : "알 수 없음";
+            : L.T("Update.Unknown");
         LatestVersionText.Text = info.LatestVersion;
         ReleaseNotesText.Text  = info.ReleaseNotes;
     }

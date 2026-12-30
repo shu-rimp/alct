@@ -23,6 +23,8 @@ internal sealed class OneOcrEngine : IOcrEngine
     private readonly long _pipeline;
     private readonly long _opt;
 
+    public bool SupportsKorean => true;
+
     public OneOcrEngine()
     {
         EnsureNativeFiles();

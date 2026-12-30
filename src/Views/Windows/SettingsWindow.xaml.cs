@@ -12,7 +12,10 @@ namespace AlctClient.Views.Windows;
 public partial class SettingsWindow : Window
 {
     public event Action<string>? SourceLangChanged;
+    public event Action<string>? UserLangChanged;
+    public event Action<string>? UiLanguageChanged;
     public event Action<bool>? CaptionModeChanged;
+    public event Action<bool>? AutoDetectChanged;
     public event Action<string>? DeepLApiKeyChanged;
     public event Action<string>? GeminiApiKeyChanged;
     public event Action<string>? LangblyApiKeyChanged;
@@ -26,9 +29,15 @@ public partial class SettingsWindow : Window
     public event Action? ChangeCaptureHotkeyRequested;
     public event Action? ChangeInputHotkeyRequested;
     public event Action? SetCaptureRegionRequested;
+    public event Action? ReplayOnboardingRequested;
     public event Action<bool>? CaptureRegionModeChanged; // true = 직접 지정
 
     private bool _allowClose;
+    private bool _ocrSupportsKorean = true;  // 엔진 로드가 끝나면 갱신된다
+    private bool _liveCaptionsSupported = true;
+    private bool _autoDetect;
+    private AutoCaptionStatus _autoStatus;
+    private bool _suppressSourceEvent;
     private bool _suppressMonitorEvent;
     private bool _suppressChatHideEvent;
     private string _deepLApiKey   = string.Empty;
@@ -45,6 +54,8 @@ public partial class SettingsWindow : Window
         }
     }
 
+    public string UserLang => (UserLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "ko-KR";
+
     public string DeepLApiKey => _deepLApiKey;
     public string MyMemoryEmail => _myMemoryEmail;
 
@@ -57,6 +68,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);  // 작은 화면이나 높은 배율에서 넘치지 않게
+        InitGuide();
         Loaded += OnLoaded;
     }
 
@@ -64,6 +77,7 @@ public partial class SettingsWindow : Window
     {
         SetWindowIcon();
         LoadMonitors();
+        L.LocaleChanged += RefreshTexts;
         _ = LoadWordmarkAsync();
     }
 
@@ -84,6 +98,16 @@ public partial class SettingsWindow : Window
         if (image is not null) WordmarkImage.Source = image;
     }
 
+    // 코드에서 만든 문구를 새 언어로 다시 만든다
+    private void RefreshTexts()
+    {
+        var selected = MonitorCombo.SelectedIndex;
+        LoadMonitors();
+        SetMonitorIndex(selected);
+        UpdateLanguageWarning();
+        ShowGuideTexts();
+    }
+
     private void LoadMonitors()
     {
         _suppressMonitorEvent = true;
@@ -95,8 +119,8 @@ public partial class SettingsWindow : Window
         for (int i = 0; i < screens.Length; i++)
         {
             var s = screens[i];
-            var label = $"모니터{i + 1}: ({s.Bounds.Width}×{s.Bounds.Height})" +
-                        (s.Primary ? " (기본)" : "");
+            var label = L.T("Settings.MonitorItem", i + 1, s.Bounds.Width, s.Bounds.Height) +
+                        (s.Primary ? " " + L.T("Settings.MonitorPrimary") : "");
             MonitorCombo.Items.Add(new ComboBoxItem { Content = label });
         }
         if (MonitorCombo.Items.Count > 0)
@@ -126,29 +150,65 @@ public partial class SettingsWindow : Window
 
     public void SetMyMemoryEmail(string email) => _myMemoryEmail = email;
 
-    public void SetSourceLang(string lang)
+    public void SetSourceLang(string lang) => SelectByTag(SourceLangCombo, lang);
+    public void SetUserLang(string lang)   => SelectByTag(UserLangCombo, lang);
+    public void SetUiLanguage(string locale) => SelectByTag(UiLangCombo, locale);
+
+    private static void SelectByTag(WpfComboBox combo, string tag)
     {
-        foreach (ComboBoxItem item in SourceLangCombo.Items)
-        {
-            if (item.Tag as string == lang)
-            {
-                SourceLangCombo.SelectedItem = item;
-                return;
-            }
-        }
+        if (combo.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item)
+            combo.SelectedItem = item;
+    }
+
+    public void SetOcrSupportsKorean(bool supported)
+    {
+        _ocrSupportsKorean = supported;
+        UpdateLanguageWarning();
     }
 
     public void SetCaptionMode(bool enabled) => CaptionMonitorToggle.IsChecked = enabled;
 
-    public void SetVoiceSupported(bool supported)
+    // Live Captions가 없는 Windows에서도 자동 감지로는 음성 번역을 쓸 수 있다
+    public void SetLiveCaptionsSupported(bool supported)
     {
-        CaptionMonitorToggle.IsEnabled = supported;
-        if (!supported)
+        _liveCaptionsSupported = supported;
+        UpdateVoiceCard();
+        if (!CaptionMonitorToggle.IsEnabled) CaptionMonitorToggle.IsChecked = false;
+    }
+
+    public void SetAutoDetect(bool autoDetect)
+    {
+        _autoDetect = autoDetect;
+        _suppressSourceEvent = true;
+        (autoDetect ? RadioSourceAuto : RadioSourceManual).IsChecked = true;
+        _suppressSourceEvent = false;
+        UpdateVoiceCard();
+        UpdateApiKeyWarnings();
+    }
+
+    public void SetAutoCaptionStatus(AutoCaptionStatus status)
+    {
+        _autoStatus = status;
+        UpdateVoiceCard();
+    }
+
+    private void UpdateVoiceCard()
+    {
+        RadioSourceManual.IsEnabled = _liveCaptionsSupported;
+        CaptionMonitorToggle.IsEnabled = _liveCaptionsSupported || _autoDetect;
+        VoiceEngineCombo.Visibility = _autoDetect ? Visibility.Collapsed : Visibility.Visible;
+        VoiceEngineFixed.Visibility = _autoDetect ? Visibility.Visible : Visibility.Collapsed;
+        AutoLangsHint.Visibility    = _autoDetect ? Visibility.Visible : Visibility.Collapsed;
+
+        // 키가 없다는 안내는 고르는 곳 바로 아래에 따로 있다
+        var hint = !_autoDetect && !_liveCaptionsSupported ? "Settings.VoiceUnsupported" : _autoStatus switch
         {
-            CaptionMonitorToggle.IsChecked = false;
-            VoiceHintText.Text = "실시간 음성 번역 기능은 Windows 11 22H2 이상 버전에서 지원돼요";
-            VoiceHintText.Foreground = (System.Windows.Media.SolidColorBrush)FindResource("TextWarnBrush");
-        }
+            AutoCaptionStatus.Sending  => "AutoStatus.SendingTip",
+            AutoCaptionStatus.Retrying => "AutoStatus.RetryingTip",
+            _                          => null,
+        };
+        VoiceHintText.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
+        if (hint is not null) VoiceHintText.SetResourceReference(TextBlock.TextProperty, hint);
     }
 
     public void SetShowLanguageOverlay(bool show) => ShowLangOverlayToggle.IsChecked = show;
@@ -181,8 +241,8 @@ public partial class SettingsWindow : Window
         else RadioCaptureAuto.IsChecked = true;
     }
 
-    public void SetCaptureHotkeyLabel(string text) => CaptureHotkeyLabel.Text = text;
-    public void SetInputHotkeyLabel(string text)   => InputHotkeyLabel.Text   = text;
+    public void SetCaptureHotkeyLabel(string text) { CaptureHotkeyLabel.Text = text; ShowGuideTexts(); }
+    public void SetInputHotkeyLabel(string text)   { InputHotkeyLabel.Text   = text; ShowGuideTexts(); }
 
     public void SetVoiceEngine(TranslationEngine engine) => VoiceEngineCombo.SelectedIndex = EngineToComboIndex(engine);
 
@@ -206,9 +266,11 @@ public partial class SettingsWindow : Window
         TabTranslationBtn.Style = (Style)Resources["TabButtonInactive"];
         TabHotkeyBtn.Style     = (Style)Resources["TabButtonInactive"];
         TabScreenBtn.Style     = (Style)Resources["TabButtonInactive"];
+        TabHelpBtn.Style       = (Style)Resources["TabButtonInactive"];
         PanelTranslation.Visibility = Visibility.Collapsed;
         PanelHotkey.Visibility      = Visibility.Collapsed;
         PanelScreen.Visibility      = Visibility.Collapsed;
+        PanelHelp.Visibility        = Visibility.Collapsed;
 
         switch (index)
         {
@@ -224,6 +286,10 @@ public partial class SettingsWindow : Window
                 TabScreenBtn.Style = (Style)Resources["TabButtonActive"];
                 PanelScreen.Visibility = Visibility.Visible;
                 break;
+            case 3:
+                TabHelpBtn.Style = (Style)Resources["TabButtonActive"];
+                PanelHelp.Visibility = Visibility.Visible;
+                break;
         }
 
     }
@@ -231,11 +297,38 @@ public partial class SettingsWindow : Window
     private void OnTabTranslation(object sender, RoutedEventArgs e) => SetActiveTab(0);
     private void OnTabHotkey(object sender, RoutedEventArgs e)      => SetActiveTab(1);
     private void OnTabScreen(object sender, RoutedEventArgs e)      => SetActiveTab(2);
+    private void OnTabHelp(object sender, RoutedEventArgs e)        => SetActiveTab(3);
 
     // ── 이벤트 핸들러 ──
 
     private void OnSourceLangChanged(object sender, SelectionChangedEventArgs e)
-        => SourceLangChanged?.Invoke(SourceLang);
+    {
+        SourceLangChanged?.Invoke(SourceLang);
+        UpdateLanguageWarning();
+    }
+
+    private void OnUserLangChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UserLangChanged?.Invoke(UserLang);
+        UpdateLanguageWarning();
+    }
+
+    private void OnUiLangChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if ((UiLangCombo.SelectedItem as ComboBoxItem)?.Tag is string locale) UiLanguageChanged?.Invoke(locale);
+    }
+
+    private void UpdateLanguageWarning()
+    {
+        if (UserLangCombo is null || LanguageWarning is null) return;  // XAML 로드 중
+
+        var warning =
+            SourceLang == UserLang ? L.T("Settings.SameLangWarning")
+            : SourceLang == "ko-KR" && !_ocrSupportsKorean ? L.T("Settings.KoreanOcrWarning")
+            : null;
+        LanguageWarning.Text = warning ?? "";
+        LanguageWarning.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void OnVoiceEngineChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -252,11 +345,36 @@ public partial class SettingsWindow : Window
     private void OnCaptionModeChanged(object sender, RoutedEventArgs e)
         => CaptionModeChanged?.Invoke(CaptionMonitorToggle.IsChecked == true);
 
+    private void OnVoiceSourceChecked(object sender, RoutedEventArgs e)
+    {
+        if (_suppressSourceEvent) return;
+        bool auto = sender == RadioSourceAuto;
+        if (auto == _autoDetect) return;
+        if (!auto)
+        {
+            SetAutoDetect(false);
+            AutoDetectChanged?.Invoke(false);
+            return;
+        }
+
+        bool needsKey = string.IsNullOrEmpty(_geminiApiKey);
+        if (new AutoDetectConsentModal(needsKey) { Owner = this }.ShowDialog() != true)
+        {
+            SetAutoDetect(false);  // 동의하지 않으면 원래 방식으로 되돌린다
+            return;
+        }
+        SetAutoDetect(true);
+        AutoDetectChanged?.Invoke(true);
+        if (needsKey) NavigateToApiConfig(TranslationEngine.Gemini);
+    }
+
+    private void OnEnterGeminiKey(object sender, RoutedEventArgs e) => NavigateToApiConfig(TranslationEngine.Gemini);
+
     private void OnApiSettingsClick(object sender, RoutedEventArgs e) => NavigateToApiConfig();
 
-    public void NavigateToApiConfig()
+    public void NavigateToApiConfig(TranslationEngine initialEngine = TranslationEngine.MyMemory)
     {
-        var dialog = new ApiConfigModal(_deepLApiKey, _geminiApiKey, _langblyApiKey, _myMemoryEmail) { Owner = this };
+        var dialog = new ApiConfigModal(_deepLApiKey, _geminiApiKey, _langblyApiKey, _myMemoryEmail, initialEngine) { Owner = this };
         if (dialog.ShowDialog() == true)
         {
             if (_deepLApiKey != dialog.DeepLApiKey)
@@ -287,6 +405,9 @@ public partial class SettingsWindow : Window
     {
         if (TextApiKeyWarning is null || VoiceApiKeyWarning is null || VoiceGeminiNote is null) return;
 
+        AutoKeyWarning.Visibility = _autoDetect && string.IsNullOrEmpty(_geminiApiKey)
+            ? Visibility.Visible : Visibility.Collapsed;
+
         TextApiKeyWarning.Visibility = SelectedTextEngine switch
         {
             TranslationEngine.DeepL   when string.IsNullOrEmpty(_deepLApiKey)   => Visibility.Visible,
@@ -303,9 +424,10 @@ public partial class SettingsWindow : Window
             TranslationEngine.Langbly    when string.IsNullOrEmpty(_langblyApiKey) => Visibility.Visible,
             _ => Visibility.Collapsed,
         };
+        if (_autoDetect) VoiceApiKeyWarning.Visibility = Visibility.Collapsed;  // 고른 엔진을 쓰지 않는 동안
 
         // Gemini는 음성에 쓰면 한도 소진/지연 우려가 있어 엔진 선택과 무관하게(키 유무 상관없이) 안내
-        VoiceGeminiNote.Visibility = SelectedVoiceEngine == TranslationEngine.Gemini
+        VoiceGeminiNote.Visibility = !_autoDetect && SelectedVoiceEngine == TranslationEngine.Gemini
             ? Visibility.Visible : Visibility.Collapsed;
     }
 

@@ -26,6 +26,15 @@ public sealed class DeepLTranslationService : ITranslationService
             : "https://api.deepl.com/v2/translate";
     }
 
+    // 도착 언어 코드 — 출발 언어와 달리 지역 변형을 지정할 수 있다
+    private string MapTargetCode(string bcp47) => bcp47 switch
+    {
+        "en-US" => "EN-US",
+        "zh-CN" => "ZH-HANS",
+        _       => MapLanguageCode(bcp47),
+    };
+
+    // 출발 언어 코드
     public string MapLanguageCode(string bcp47) => bcp47 switch
     {
         "ja-JP" => "JA",
@@ -34,7 +43,7 @@ public sealed class DeepLTranslationService : ITranslationService
         _ => bcp47.Split('-')[0].ToUpperInvariant(),
     };
 
-    public async Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+    public async Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
 
@@ -44,7 +53,7 @@ public sealed class DeepLTranslationService : ITranslationService
         {
             ["text"] = lines,
             ["source_lang"] = MapLanguageCode(sourceLang),
-            ["target_lang"] = "KO",
+            ["target_lang"] = MapTargetCode(userLang),
             ["tag_handling"] = "xml",
             ["ignore_tags"] = new[] { "x" },
         };
@@ -60,40 +69,47 @@ public sealed class DeepLTranslationService : ITranslationService
     private const int MAX_BATCH_ITEMS = 50;
     private const int MAX_BATCH_CHARS = 100_000;
 
-    public async Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
     {
-        if (texts.Count == 0 || string.IsNullOrEmpty(_apiKey)) return texts;
+        var results = items.Select(i => StripXTags(i.Text)).ToArray();
+        if (string.IsNullOrEmpty(_apiKey)) return results;
 
-        var src = MapLanguageCode(sourceLang);
-        var results = new List<string>(texts.Count);
-        // 줄 배열을 그대로 보내 1:1 번역 보장 — 묶음이 한도를 넘으면 여러 요청으로 분할
-        foreach (var chunk in BatchChunker.Chunk(texts, MAX_BATCH_ITEMS, MAX_BATCH_CHARS))
+        // 요청 하나에 출발 언어는 하나뿐이라 언어별로 나눠 보내고, 결과는 원래 자리에 넣는다
+        foreach (var group in items.Select((item, index) => (item, index)).GroupBy(x => x.item.SourceLang))
         {
-            var payload = new Dictionary<string, object>
+            var indexes = group.Select(x => x.index).ToList();
+            int done = 0;
+            // 줄 배열을 그대로 보내 1:1 번역 보장 — 묶음이 한도를 넘으면 여러 요청으로 분할
+            foreach (var chunk in BatchChunker.Chunk(group.Select(x => x.item.Text).ToList(), MAX_BATCH_ITEMS, MAX_BATCH_CHARS))
             {
-                ["text"] = chunk,
-                ["source_lang"] = src,
-                ["target_lang"] = "KO",
-                ["tag_handling"] = "xml",
-                ["ignore_tags"] = new[] { "x" },
-            };
-            var arr = await CallDeepLArrayAsync(payload, ct);
-            results.AddRange(arr.Select(StripXTags));
+                var payload = new Dictionary<string, object>
+                {
+                    ["text"] = chunk,
+                    ["source_lang"] = MapLanguageCode(group.Key),
+                    ["target_lang"] = MapTargetCode(userLang),
+                    ["tag_handling"] = "xml",
+                    ["ignore_tags"] = new[] { "x" },
+                };
+                var translated = await RequestTimeout.RunAsync(limit => CallDeepLArrayAsync(payload, limit), ct);
+                for (int i = 0; i < Math.Min(translated.Length, chunk.Count); i++)
+                    results[indexes[done + i]] = StripXTags(translated[i]);
+                done += chunk.Count;
+            }
         }
         return results;
     }
 
-    public async Task<string> TranslateFromKoreanAsync(string text, string targetLang)
+    public async Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
 
         var payload = new
         {
             text = new[] { text },
-            source_lang = "KO",
-            target_lang = MapLanguageCode(targetLang),
+            source_lang = MapLanguageCode(userLang),
+            target_lang = MapTargetCode(targetLang),
         };
-        return await CallDeepLAsync(payload);
+        return await RequestTimeout.RunAsync(limit => CallDeepLAsync(payload, limit), ct);
     }
 
     private static string StripXTags(string text) =>
@@ -102,7 +118,7 @@ public sealed class DeepLTranslationService : ITranslationService
     // DeepL 무료 한도(계정당 평생 100만 자)는 소진 시 갱신되지 않음 — HTTP 456.
     // 재개 시각이 없으므로 영구 차단(MaxValue)으로 신호 → 음성 핸들러가 1회 안내 후 요청 중단
     private static TranslationRateLimitException QuotaException() =>
-        new("[DeepL] 무료 번역 한도(100만 자)를 모두 소진했어요.", DateTime.MaxValue);
+        new("DeepL", QuotaKind.Exhausted, DateTime.MaxValue);
 
     private async Task<string> CallDeepLAsync(object payload, CancellationToken ct = default)
     {
@@ -116,7 +132,7 @@ public sealed class DeepLTranslationService : ITranslationService
         if ((int)response.StatusCode == 456) throw QuotaException();
         response.EnsureSuccessStatusCode();
 
-        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         return doc.RootElement
             .GetProperty("translations")[0]
             .GetProperty("text")
@@ -135,7 +151,7 @@ public sealed class DeepLTranslationService : ITranslationService
         if ((int)response.StatusCode == 456) throw QuotaException();
         response.EnsureSuccessStatusCode();
 
-        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var arr = doc.RootElement.GetProperty("translations");
         return Enumerable.Range(0, arr.GetArrayLength())
             .Select(i => arr[i].GetProperty("text").GetString() ?? string.Empty)

@@ -4,8 +4,12 @@ namespace AlctClient.Core;
 
 public static class LanguagePackService
 {
+    // 그 언어를 인식하는 데 필요한 팩. 영어는 별도 팩이 없고 중국어(간체) 팩에 영어 인식이 들어 있다.
+    public static string RequiredPack(string bcp47) =>
+        bcp47.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "zh-CN" : bcp47;
+
     public static Task<bool> IsInstalledAsync(string bcp47) =>
-        Task.Run(() => CheckAll(bcp47));
+        Task.Run(() => CheckAll(RequiredPack(bcp47)));
 
     private static bool CheckAll(string bcp47)
     {

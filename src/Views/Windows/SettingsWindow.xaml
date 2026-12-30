@@ -1,17 +1,18 @@
 <Window x:Class="AlctClient.Views.Windows.SettingsWindow"
+        FontFamily="{DynamicResource UiFont}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:utils="clr-namespace:AlctClient.Utils"
-        Title="ALCT 설정"
+        Title="{DynamicResource Common.SettingsTitle}"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         ShowInTaskbar="True"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Width="400" Height="640"
-        MinWidth="400" MinHeight="460" MaxHeight="860">
+        Width="440" Height="860"
+        MinWidth="400" MinHeight="460" MaxHeight="1000">
 
     <Window.Resources>
 
@@ -70,6 +71,7 @@
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="10,8,0,8"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -81,7 +83,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"/>
-                            <Grid Margin="10,8,0,8">
+                            <Grid Margin="{TemplateBinding Padding}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="28"/>
@@ -276,14 +278,33 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Image x:Name="WordmarkImage" Height="32"
-                       RenderOptions.BitmapScalingMode="HighQuality"
-                       VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image x:Name="WordmarkImage" Height="32"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           VerticalAlignment="Center"/>
+
+                    <!-- 앱 언어 -->
+                    <Path Data="M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C14.5,5.5 15.8,8.7 15.8,12 C15.8,15.3 14.5,18.5 12,21 C9.5,18.5 8.2,15.3 8.2,12 C8.2,8.7 9.5,5.5 12,3 Z"
+                          Width="15" Height="15" Stretch="Uniform" Margin="14,0,6,0"
+                          Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.1"
+                          VerticalAlignment="Center"/>
+                    <!-- 언어 이름은 읽을 수 있는 사람이 찾도록 번역하지 않는다 -->
+                    <ComboBox x:Name="UiLangCombo" Width="92" MinHeight="24" Padding="8,3,0,3" FontSize="11"
+                              VerticalAlignment="Center"
+                              Style="{StaticResource DarkComboBox}"
+                              ToolTip="{DynamicResource Settings.AppLanguage}"
+                              SelectionChanged="OnUiLangChanged">
+                        <ComboBoxItem Content="English" Tag="en"/>
+                        <ComboBoxItem Content="한국어" Tag="ko"/>
+                        <ComboBoxItem Content="日本語" Tag="ja"/>
+                        <ComboBoxItem Content="简体中文" Tag="zh"/>
+                    </ComboBox>
+                </StackPanel>
 
                 <Button Grid.Column="1" Content="✕"
                         Foreground="{StaticResource TextMutedBrush}"
                         FontSize="15" Click="OnClose"
-                        ToolTip="ALCT를 시스템 트레이에 최소화"
+                        ToolTip="{DynamicResource Settings.MinimizeToTray}"
                         ToolTipService.InitialShowDelay="0">
                     <Button.Style>
                         <Style TargetType="Button">
@@ -310,17 +331,20 @@
                 </Button>
             </Grid>
 
-            <!-- ── 탭 바 (3개) ── -->
+            <!-- ── 탭 바 (4개) ── -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="18,12,18,0">
-                <Button x:Name="TabTranslationBtn" Content="번역"
+                <Button x:Name="TabTranslationBtn" Content="{DynamicResource Settings.TabTranslation}"
                         Style="{StaticResource TabButtonActive}"
                         Click="OnTabTranslation"/>
-                <Button x:Name="TabHotkeyBtn" Content="단축키"
+                <Button x:Name="TabHotkeyBtn" Content="{DynamicResource Settings.TabHotkey}"
                         Style="{StaticResource TabButtonInactive}"
                         Margin="4,0,0,0" Click="OnTabHotkey"/>
-                <Button x:Name="TabScreenBtn" Content="화면"
+                <Button x:Name="TabScreenBtn" Content="{DynamicResource Settings.TabScreen}"
                         Style="{StaticResource TabButtonInactive}"
                         Margin="4,0,0,0" Click="OnTabScreen"/>
+                <Button x:Name="TabHelpBtn" Content="{DynamicResource Settings.TabHelp}"
+                        Style="{StaticResource TabButtonInactive}"
+                        Margin="4,0,0,0" Click="OnTabHelp"/>
             </StackPanel>
 
             <!-- ── 콘텐츠 ── -->
@@ -336,21 +360,46 @@
                         <!-- 번역 언어 -->
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <TextBlock Text="번역 언어"
+                                <TextBlock Text="{DynamicResource Settings.Langs}"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            FontSize="13" FontWeight="SemiBold"
                                            VerticalAlignment="Center"/>
                                 <utils:HintIcon Margin="4,0,0,0" VerticalAlignment="Center"
-                                                Guide="한국어로 번역할 언어를 선택하세요."/>
+                                                Guide="{DynamicResource Settings.LangsGuide}"/>
                             </StackPanel>
-                            <ComboBox x:Name="SourceLangCombo"
-                                      Width="150" HorizontalAlignment="Left"
-                                      Style="{StaticResource DarkComboBox}"
-                                      SelectionChanged="OnSourceLangChanged">
-                                <ComboBoxItem Content="일본어" Tag="ja-JP" IsSelected="True"/>
-                                <ComboBoxItem Content="중국어" Tag="zh-CN"/>
-                                <ComboBoxItem Content="영어"   Tag="en-US"/>
-                            </ComboBox>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Common.TheirLang}" FontSize="11" Margin="0,0,0,5"
+                                               Foreground="{StaticResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="SourceLangCombo" Width="140"
+                                              Style="{StaticResource DarkComboBox}"
+                                              SelectionChanged="OnSourceLangChanged">
+                                        <ComboBoxItem Content="{DynamicResource Lang.ja-JP}" Tag="ja-JP" IsSelected="True"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.zh-CN}" Tag="zh-CN"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.en-US}"   Tag="en-US"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.ko-KR}" Tag="ko-KR"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="16,0,0,0">
+                                    <TextBlock Text="{DynamicResource Common.MyLang}" FontSize="11" Margin="0,0,0,5"
+                                               Foreground="{StaticResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="UserLangCombo" Width="140"
+                                              Style="{StaticResource DarkComboBox}"
+                                              SelectionChanged="OnUserLangChanged">
+                                        <ComboBoxItem Content="{DynamicResource Lang.ko-KR}" Tag="ko-KR" IsSelected="True"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.ja-JP}" Tag="ja-JP"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.zh-CN}" Tag="zh-CN"/>
+                                        <ComboBoxItem Content="{DynamicResource Lang.en-US}"   Tag="en-US"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock x:Name="AutoLangsHint" Visibility="Collapsed"
+                                       Text="{DynamicResource Settings.AutoLangsHint}"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="LanguageWarning" Visibility="Collapsed"
+                                       Foreground="{StaticResource TextWarnBrush}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
 
                         <Separator Margin="0,26,0,22"/>
@@ -361,12 +410,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="번역 엔진"
+                            <TextBlock Text="{DynamicResource Settings.Engine}"
                                        Foreground="{StaticResource TextPrimaryBrush}"
                                        FontSize="13" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                             <Button Grid.Column="1"
-                                    Content="설정"
+                                    Content="{DynamicResource Settings.EngineSetup}"
                                     Style="{StaticResource GearButton}"
                                     Click="OnApiSettingsClick"/>
                         </Grid>
@@ -374,13 +423,13 @@
                         <!-- 채팅 번역 카드 -->
                         <Border Style="{StaticResource SettingsCard}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="💬 텍스트 번역" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{DynamicResource Common.TextTranslationIcon}" Style="{StaticResource CardTitle}"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="175"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="번역 엔진"
+                                    <TextBlock Text="{DynamicResource Settings.Engine}"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                FontSize="13" VerticalAlignment="Top"
                                                Margin="0,9,0,0"/>
@@ -391,7 +440,7 @@
                                         <ComboBoxItem Tag="MyMemory" IsSelected="True">
                                             <StackPanel>
                                                 <TextBlock Text="MyMemory" FontSize="13"/>
-                                                <TextBlock Text="키 없이 바로 사용" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineMyMemory}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
@@ -403,10 +452,10 @@
                                                             BorderBrush="{StaticResource CardBorderAccentBrush}"
                                                             BorderThickness="1" CornerRadius="4"
                                                             Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="권장" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                                        <TextBlock Text="{DynamicResource Common.Recommended}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="고품질 번역 · API 키 필요" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineDeepL}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
@@ -418,10 +467,10 @@
                                                             BorderBrush="{StaticResource CardBorderAccentBrush}"
                                                             BorderThickness="1" CornerRadius="4"
                                                             Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="권장" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                                        <TextBlock Text="{DynamicResource Common.Recommended}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="AI 번역 · API 키 필요" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineGemini}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
@@ -431,7 +480,7 @@
                                            Visibility="Collapsed"
                                            Foreground="{StaticResource TextWarnBrush}"
                                            FontSize="11" Margin="0,6,0,0"
-                                           Text="⚠️ [설정]에서 API 키를 입력해주세요."/>
+                                           Text="{DynamicResource Settings.KeyMissing}"/>
                             </StackPanel>
                         </Border>
 
@@ -444,13 +493,13 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="🎙️ 실시간 음성 번역"
+                                        <TextBlock Text="{DynamicResource Common.VoiceTranslationLive}"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    FontSize="13" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="VoiceHintText"
-                                                   Text="Windows11 22H2 이상 필요"
-                                                   Foreground="{StaticResource TextMutedBrush}"
-                                                   FontSize="11" Margin="0,2,0,0"/>
+                                                   Visibility="Collapsed"
+                                                   Foreground="{StaticResource TextWarnBrush}"
+                                                   FontSize="11" TextWrapping="Wrap" Margin="0,2,8,0"/>
                                     </StackPanel>
                                     <ui:ToggleSwitch x:Name="CaptionMonitorToggle"
                                                      Grid.Column="1"
@@ -459,15 +508,57 @@
                                                      Checked="OnCaptionModeChanged"
                                                      Unchecked="OnCaptionModeChanged"/>
                                 </Grid>
-                                <Grid>
+
+                                <!-- 말을 알아듣는 방식 -->
+                                <RadioButton x:Name="RadioSourceManual" GroupName="VoiceSource" Margin="0,2,0,0"
+                                             VerticalContentAlignment="Top" Checked="OnVoiceSourceChecked">
+                                    <StackPanel Margin="4,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Source.Manual}" FontSize="13" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{DynamicResource Source.ManualDesc}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="RadioSourceAuto" GroupName="VoiceSource" Margin="0,10,0,0"
+                                             VerticalContentAlignment="Top" Checked="OnVoiceSourceChecked">
+                                    <StackPanel Margin="4,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Source.Auto}" FontSize="13" VerticalAlignment="Center"/>
+                                            <Border Background="{StaticResource ComboBgBrush}"
+                                                    BorderBrush="{StaticResource CardBorderAccentBrush}"
+                                                    BorderThickness="1" CornerRadius="4"
+                                                    Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource Source.AutoBadge}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{DynamicResource Source.AutoDesc}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <DockPanel x:Name="AutoKeyWarning" Visibility="Collapsed" Margin="0,10,0,0">
+                                    <Button DockPanel.Dock="Right" Content="{DynamicResource Source.EnterKey}"
+                                            Style="{StaticResource GearButton}" Margin="8,0,0,0"
+                                            VerticalAlignment="Center" Click="OnEnterGeminiKey"/>
+                                    <TextBlock Text="{DynamicResource Source.NoKey}"
+                                               Foreground="{StaticResource TextWarnBrush}"
+                                               FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <Grid Margin="0,14,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="175"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="번역 엔진"
+                                    <TextBlock Text="{DynamicResource Settings.Engine}"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                FontSize="13" VerticalAlignment="Top"
                                                Margin="0,9,0,0"/>
+                                    <!-- 자동 감지 중에는 엔진이 고정이라 고르는 대신 이름만 보여준다 -->
+                                    <TextBlock x:Name="VoiceEngineFixed" Grid.Column="1" Visibility="Collapsed"
+                                               Text="{DynamicResource Source.EngineFixed}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="13" Margin="0,9,0,0"/>
                                     <ComboBox x:Name="VoiceEngineCombo"
                                               Grid.Column="1"
                                               Style="{StaticResource DarkComboBox}"
@@ -476,21 +567,21 @@
                                         <ComboBoxItem Tag="MyMemory" IsSelected="True">
                                             <StackPanel>
                                                 <TextBlock Text="MyMemory" FontSize="13"/>
-                                                <TextBlock Text="키 없이 바로 사용" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineMyMemory}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="DeepL">
                                             <StackPanel>
                                                 <TextBlock Text="DeepL" FontSize="13" VerticalAlignment="Center"/>
-                                                <TextBlock Text="고품질 번역 · API 키 필요" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineDeepL}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="Gemini">
                                             <StackPanel>
                                                 <TextBlock Text="Gemini" FontSize="13"/>
-                                                <TextBlock Text="AI 번역 · API 키 필요" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineGemini}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
@@ -502,10 +593,10 @@
                                                             BorderBrush="{StaticResource CardBorderAccentBrush}"
                                                             BorderThickness="1" CornerRadius="4"
                                                             Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="권장" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                                        <TextBlock Text="{DynamicResource Common.Recommended}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="실시간 AI 번역 · 음성 전용" FontSize="11"
+                                                <TextBlock Text="{DynamicResource Settings.EngineGeminiLive}" FontSize="11"
                                                            Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                                             </StackPanel>
                                         </ComboBoxItem>
@@ -515,16 +606,16 @@
                                            Visibility="Collapsed"
                                            Foreground="{StaticResource TextWarnBrush}"
                                            FontSize="11" Margin="0,6,0,0"
-                                           Text="⚠️ [설정]에서 API 키를 입력해주세요."/>
+                                           Text="{DynamicResource Settings.KeyMissing}"/>
                                 <TextBlock x:Name="VoiceGeminiNote"
                                            Visibility="Collapsed"
                                            Foreground="{StaticResource TextMutedBrush}"
                                            FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Text="Gemini를 음성 번역에 사용 시 무료 한도가 빨리 소진되거나, 번역이 늦게 보일 수 있어요."/>
+                                           Text="{DynamicResource Settings.GeminiVoiceNote}"/>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="DeepL·Gemini는 무료 사용량 한도 도달 시 번역이 제한돼요. 무료 한도가 소진되면 다른 번역 엔진을 사용해 주세요."
+                        <TextBlock Text="{DynamicResource Settings.QuotaNote}"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    FontSize="11" TextWrapping="Wrap"
                                    Margin="2,16,2,0"/>
@@ -542,8 +633,8 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="텍스트 번역" Style="{StaticResource CardTitle}" Margin="0"/>
-                                    <TextBlock Text="텍스트를 한국어로 번역해요."
+                                    <TextBlock Text="{DynamicResource Common.TextTranslation}" Style="{StaticResource CardTitle}" Margin="0"/>
+                                    <TextBlock Text="{DynamicResource Settings.TextDesc}"
                                                Foreground="{StaticResource TextMutedBrush}"
                                                FontSize="11" TextWrapping="Wrap"
                                                Margin="0,3,0,0"/>
@@ -556,18 +647,18 @@
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="짧게"
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Common.ShortPress}"
                                                    Foreground="{StaticResource AccentBrush}"
                                                    FontSize="12" FontWeight="SemiBold"
                                                    Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="미리 지정된 영역을 번역"
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Settings.ShortPressDesc}"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    FontSize="12"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="길게"
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Common.LongPress}"
                                                    Foreground="{StaticResource AccentBrush}"
                                                    FontSize="12" FontWeight="SemiBold"
                                                    Margin="0,4,12,0"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="드래그로 영역 직접 지정"
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource Settings.LongPressDesc}"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    FontSize="12" Margin="0,4,0,0"/>
                                     </Grid>
@@ -577,7 +668,7 @@
                                         <TextBlock x:Name="CaptureHotkeyLabel" Text="Ctrl + T"
                                                    Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
                                     </Border>
-                                    <Button Content="변경" Style="{StaticResource SmallButton}"
+                                    <Button Content="{DynamicResource Common.Change}" Style="{StaticResource SmallButton}"
                                             Margin="6,0,0,0" Click="OnChangeCaptureHotkey"/>
                                 </StackPanel>
                             </Grid>
@@ -591,8 +682,8 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="입력 번역" Style="{StaticResource CardTitle}" Margin="0"/>
-                                    <TextBlock Text="복사한 텍스트를 번역해요. 번역문은 붙여넣기로 바로 입력할 수 있어요."
+                                    <TextBlock Text="{DynamicResource Common.InputTranslation}" Style="{StaticResource CardTitle}" Margin="0"/>
+                                    <TextBlock Text="{DynamicResource Settings.InputDesc}"
                                                Foreground="{StaticResource TextMutedBrush}"
                                                FontSize="11" TextWrapping="Wrap"
                                                Margin="0,3,0,0"/>
@@ -602,7 +693,7 @@
                                         <TextBlock x:Name="InputHotkeyLabel" Text="Ctrl + G"
                                                    Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
                                     </Border>
-                                    <Button Content="변경" Style="{StaticResource SmallButton}"
+                                    <Button Content="{DynamicResource Common.Change}" Style="{StaticResource SmallButton}"
                                             Margin="6,0,0,0" Click="OnChangeInputHotkey"/>
                                 </StackPanel>
                             </Grid>
@@ -614,7 +705,7 @@
                     <StackPanel x:Name="PanelScreen" Visibility="Collapsed">
 
                         <!-- ── 채팅창 영역 ── -->
-                        <TextBlock Text="텍스트 캡처 영역"
+                        <TextBlock Text="{DynamicResource Settings.CaptureArea}"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    FontSize="13" FontWeight="SemiBold"
                                    Margin="0,0,0,10"/>
@@ -623,14 +714,14 @@
                                 <RadioButton x:Name="RadioCaptureAuto" GroupName="CaptureRegion" IsChecked="True"
                                              Checked="OnCaptureRegionModeChanged">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="자동 (16:9 기준)" FontSize="13"
+                                        <TextBlock Text="{DynamicResource Settings.CaptureAuto}" FontSize="13"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    VerticalAlignment="Center"/>
                                         <Border Background="{StaticResource ComboBgBrush}"
                                                 BorderBrush="{StaticResource CardBorderAccentBrush}"
                                                 BorderThickness="1" CornerRadius="4"
                                                 Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="권장" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
+                                            <TextBlock Text="{DynamicResource Common.Recommended}" Foreground="{StaticResource AccentBrush}" FontSize="10"/>
                                         </Border>
                                     </StackPanel>
                                 </RadioButton>
@@ -638,10 +729,10 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                     <RadioButton x:Name="RadioCaptureCustom" GroupName="CaptureRegion" VerticalAlignment="Center"
                                                  Checked="OnCaptureRegionModeChanged">
-                                        <TextBlock Text="직접 지정" FontSize="13"
+                                        <TextBlock Text="{DynamicResource Settings.CaptureCustom}" FontSize="13"
                                                    Foreground="{StaticResource TextPrimaryBrush}"/>
                                     </RadioButton>
-                                    <Button Content="영역 설정"
+                                    <Button Content="{DynamicResource Settings.CaptureSet}"
                                             Style="{StaticResource SmallButton}"
                                             IsEnabled="{Binding IsChecked, ElementName=RadioCaptureCustom}"
                                             Margin="8,0,0,0" VerticalAlignment="Center"
@@ -651,7 +742,7 @@
                         </Border>
 
                         <!-- ── 표시 설정 ── -->
-                        <TextBlock Text="오버레이"
+                        <TextBlock Text="{DynamicResource Settings.Overlay}"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    FontSize="13" FontWeight="SemiBold"
                                    Margin="0,14,0,10"/>
@@ -665,9 +756,9 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="텍스트 번역 표시 시간" FontSize="13"
+                                        <TextBlock Text="{DynamicResource Settings.HideAfter}" FontSize="13"
                                                    Foreground="{StaticResource TextPrimaryBrush}"/>
-                                        <TextBlock Text="ESC로 즉시 숨길 수 있어요." FontSize="11"
+                                        <TextBlock Text="{DynamicResource Settings.HideAfterHint}" FontSize="11"
                                                    Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
                                     </StackPanel>
                                     <ComboBox x:Name="ChatHideCombo"
@@ -675,15 +766,15 @@
                                               VerticalAlignment="Center"
                                               Style="{StaticResource DarkComboBox}"
                                               SelectionChanged="OnChatHideChanged">
-                                        <ComboBoxItem Content="5초" Tag="5" IsSelected="True"/>
-                                        <ComboBoxItem Content="15초" Tag="15"/>
-                                        <ComboBoxItem Content="30초" Tag="30"/>
-                                        <ComboBoxItem Content="무제한" Tag="0"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings.Sec5}" Tag="5" IsSelected="True"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings.Sec15}" Tag="15"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings.Sec30}" Tag="30"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings.NoLimit}" Tag="0"/>
                                     </ComboBox>
                                 </Grid>
 
                                 <!-- 표시 모니터: 라벨 위 + 드롭다운 아래 -->
-                                <TextBlock Text="오버레이를 표시할 모니터" FontSize="13"
+                                <TextBlock Text="{DynamicResource Settings.Monitor}" FontSize="13"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            Margin="0,16,0,8"/>
                                 <ComboBox x:Name="MonitorCombo"
@@ -703,10 +794,10 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                        <TextBlock Text="빠른 설정 오버레이"
+                                        <TextBlock Text="{DynamicResource Settings.Quick}"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="화면 왼쪽 위에 언어/음성 전환 버튼을 표시해요."
+                                        <TextBlock Text="{DynamicResource Settings.QuickDesc}"
                                                    Foreground="{StaticResource TextMutedBrush}"
                                                    FontSize="11" TextWrapping="Wrap"
                                                    Margin="0,3,0,0"/>
@@ -729,21 +820,87 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                        <TextBlock Text="오버레이 편집"
+                                        <TextBlock Text="{DynamicResource Settings.EditOverlay}"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="원하는 위치로 배치하고 편집해요."
+                                        <TextBlock Text="{DynamicResource Settings.EditOverlayDesc}"
                                                    Foreground="{StaticResource TextMutedBrush}"
                                                    FontSize="11" TextWrapping="Wrap"
                                                    Margin="0,3,0,0"/>
                                     </StackPanel>
                                     <Button Grid.Column="1"
-                                            Content="편집"
+                                            Content="{DynamicResource Settings.Edit}"
                                             VerticalAlignment="Center"
                                             Style="{StaticResource TabButtonActive}"
                                             Click="OnOverlayEditRequested"/>
                                 </Grid>
                             </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+
+                    <!-- ══════════ 탭4: 도움말 ══════════ -->
+                    <StackPanel x:Name="PanelHelp" Visibility="Collapsed" IsVisibleChanged="OnHelpVisibleChanged">
+
+                        <TextBlock Text="{DynamicResource Help.HowTo}"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   Margin="0,0,0,10"/>
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12" MinHeight="28">
+                                    <TextBlock x:Name="GuideTitle" Style="{StaticResource CardTitle}" Margin="0"
+                                               VerticalAlignment="Center"/>
+                                    <Border x:Name="GuideHotkeyBadge" Style="{StaticResource HotkeyBadge}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock x:Name="GuideHotkey" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    </Border>
+                                </Grid>
+                                <Border Background="{StaticResource InputBgBrush}" CornerRadius="8" Height="200" ClipToBounds="True">
+                                    <Grid>
+                                        <TextBlock x:Name="GuideVideoError" Visibility="Collapsed"
+                                                   Text="{DynamicResource Help.VideoError}"
+                                                   Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="20,0"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <MediaElement x:Name="GuideMedia" LoadedBehavior="Manual" UnloadedBehavior="Stop"
+                                                      Stretch="Uniform" Volume="0"
+                                                      MediaEnded="OnGuideMediaEnded" MediaFailed="OnGuideMediaFailed"/>
+                                    </Grid>
+                                </Border>
+                                <!-- 장을 넘겨도 아래 버튼이 움직이지 않도록 가장 긴 설명만큼 자리를 잡는다 -->
+                                <TextBlock x:Name="GuideText" Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="12" TextWrapping="Wrap" MinHeight="50" Margin="0,12,0,8"/>
+                                <Grid>
+                                    <Button Content="‹" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                                            MinWidth="40" ToolTip="{DynamicResource Help.Prev}" Click="OnGuidePrev"/>
+                                    <StackPanel x:Name="GuideDots" Orientation="Horizontal"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Button Content="›" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+                                            MinWidth="40" ToolTip="{DynamicResource Help.Next}" Click="OnGuideNext"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCard}" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{DynamicResource Help.Replay}"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{DynamicResource Help.ReplayDesc}"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="{DynamicResource Help.ReplayButton}"
+                                        VerticalAlignment="Center" Style="{StaticResource TabButtonActive}"
+                                        Click="OnReplayOnboarding"/>
+                            </Grid>
                         </Border>
 
                     </StackPanel>
