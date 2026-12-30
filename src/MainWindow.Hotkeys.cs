@@ -149,13 +149,20 @@ public partial class MainWindow
             return;
         }
 
+        var userLang = _userSettings.EffectiveUserLang;
+        if (_userSettings.SourceLang == userLang)
+        {
+            _inputOverlay.ShowNotice("상대 언어와 내 언어가 같아요. 설정에서 바꿔주세요.");
+            return;
+        }
+
         _inputOverlay.ShowLoading();
         _ = Task.Run(async () =>
         {
             try
             {
                 var sourceLang = Dispatcher.Invoke(() => _settings.SourceLang);
-                var translation = await _translation.TextService.TranslateFromKoreanAsync(trimmed, sourceLang);
+                var translation = await _translation.TextService.TranslateFromUserAsync(trimmed, userLang, sourceLang);
                 Dispatcher.Invoke(() =>
                 {
                     // 성공 시 번역문을 클립보드에 남겨 사용자가 직접 Ctrl+V로 붙여넣게 한다.
@@ -169,6 +176,11 @@ public partial class MainWindow
             {
                 Logger.Info("InputTranslation", $"Translation blocked until {ex.RetryAtUtc:u} — reason: {ex.Message}");
                 _inputOverlay.ShowNotice(FormatQuotaNotice(ex));  // ShowNotice가 내부에서 디스패치
+            }
+            catch (TranslationTimeoutException ex)
+            {
+                Logger.Info("InputTranslation", $"Translation timed out: {ex.Message}");
+                _inputOverlay.ShowNotice(TIMEOUT_NOTICE);
             }
             catch (Exception ex)
             {

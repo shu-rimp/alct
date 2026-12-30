@@ -150,6 +150,7 @@ public partial class QuickSettingsOverlay : Window
         BtnJa.IsChecked = bcp47 == "ja-JP";
         BtnZh.IsChecked = bcp47 == "zh-CN";
         BtnEn.IsChecked = bcp47 == "en-US";
+        BtnKo.IsChecked = bcp47 == "ko-KR";
         LangLabel.Text = ToShortLabel(bcp47);
         _suppressEvents = false;
     }
@@ -168,7 +169,7 @@ public partial class QuickSettingsOverlay : Window
     // 시각적 피드백 + 전환 중 연타를 막는다. 전환 시간 자체는 줄이지 못함.
     public void SetBusy(bool busy) => Dispatcher.Invoke(() =>
     {
-        BtnJa.IsEnabled = BtnZh.IsEnabled = BtnEn.IsEnabled = BtnCaption.IsEnabled = !busy;
+        BtnJa.IsEnabled = BtnZh.IsEnabled = BtnEn.IsEnabled = BtnKo.IsEnabled = BtnCaption.IsEnabled = !busy;
         if (busy)
         {
             LangLabel.Visibility = Visibility.Collapsed;
@@ -188,6 +189,7 @@ public partial class QuickSettingsOverlay : Window
         "ja-JP" => "JP",
         "zh-CN" => "CN",
         "en-US" => "EN",
+        "ko-KR" => "KR",
         _ => "?"
     };
 

@@ -2,6 +2,8 @@
 global using Application = System.Windows.Application;
 global using CheckBox    = System.Windows.Controls.CheckBox;
 global using Clipboard   = System.Windows.Clipboard;
+global using WpfComboBox   = System.Windows.Controls.ComboBox;
+global using WpfMessageBox = System.Windows.MessageBox;
 global using WpfSize     = System.Windows.Size;
 global using IOPath        = System.IO.Path;
 global using IOFile        = System.IO.File;

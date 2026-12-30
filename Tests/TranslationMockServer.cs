@@ -17,6 +17,8 @@ public sealed class TranslationMockServer : IDisposable
 
     public int Port { get; }
     public string WsEndpoint => $"ws://localhost:{Port}/ws";
+    public System.Collections.Concurrent.ConcurrentQueue<string> Turns { get; } = new();  // 받은 clientContent 원문
+    public string? Setup { get; private set; }
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     public string Response { get; set; } = "안녕하세요.";
@@ -72,7 +74,7 @@ public sealed class TranslationMockServer : IDisposable
 
         try
         {
-            await ReceiveAsync(ws, ct);                                // setup
+            Setup = await ReceiveAsync(ws, ct);                        // setup
             if (StallHandshake)
                 await Task.Delay(Timeout.Infinite, ct);                // 응답하지 않고 소켓만 붙잡음
             await SendAsync(ws, "{\"setupComplete\":{}}", ct);
@@ -81,6 +83,7 @@ public sealed class TranslationMockServer : IDisposable
             {
                 var msg = await ReceiveAsync(ws, ct);                  // clientContent turn
                 if (msg is null) break;                                // close frame
+                Turns.Enqueue(msg);
 
                 if (FailFirstConnection && conn == 1) { ws.Abort(); break; }
                 if (RateLimitClose)

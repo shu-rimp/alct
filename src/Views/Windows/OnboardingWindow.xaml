@@ -168,7 +168,7 @@
                 <TextBlock Text="💬 텍스트 번역"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="텍스트를 번역해 한국어로 화면에 띄워줘요."
+                <TextBlock Text="텍스트를 번역해 화면에 띄워줘요."
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -345,9 +345,25 @@
                 <TextBlock Text="음성 번역 준비"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="아래 영상을 따라 목록에 표시된 Windows Live Captions 언어팩을 모두 설치해주세요. 약 1-3분 정도 소요돼요."
+                <TextBlock x:Name="PackGuide" Text="상대가 쓰는 언어를 고른 뒤, 아래 영상을 따라 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요."
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                <!-- 상대가 쓰는 언어 — 이 언어의 팩만 설치하면 된다 (설정에서 연 설치 안내에서는 숨김) -->
+                <StackPanel x:Name="PackLangPanel" Orientation="Horizontal" Margin="0,0,0,12">
+                    <RadioButton x:Name="PackJa" Content="일본어" Tag="ja-JP" GroupName="PackLang"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
+                    <RadioButton x:Name="PackZh" Content="중국어" Tag="zh-CN" GroupName="PackLang"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
+                    <RadioButton x:Name="PackEn" Content="영어" Tag="en-US" GroupName="PackLang"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
+                    <RadioButton x:Name="PackKo" Content="한국어" Tag="ko-KR" GroupName="PackLang"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
+                                 MinWidth="0" Margin="0,0,18,0" Checked="OnPackLangChecked"/>
+                </StackPanel>
 
                 <Border Background="{StaticResource CardBgBrush}"
                         CornerRadius="{StaticResource CardRadius}"
@@ -365,7 +381,7 @@
                         Margin="0,0,0,10"
                         Click="OnOpenLiveCaptions"/>
 
-                <TextBlock Text="💡 한국어 언어팩은 필요 없어요. 라이브 캡션 창 우측 설정[⚙️] → 언어 변경에서 아래 목록의 언어팩을 선택해요."
+                <TextBlock Text="💡 라이브 캡션 창 우측 설정[⚙️] → 언어 변경에서 아래 언어팩을 선택해요."
                            Foreground="{StaticResource TextMutedBrush}"
                            FontSize="11" TextWrapping="Wrap" Margin="2,0,0,10"/>
 
@@ -374,45 +390,29 @@
                         CornerRadius="{StaticResource CardRadius}"
                         Padding="{StaticResource CardPadding}"
                         Margin="0,0,0,6">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="JpIcon" Text="○" Grid.Column="0"
-                                       FontSize="13" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       Margin="0,0,8,0"/>
-                            <TextBlock Text="일본어(일본)" Grid.Column="1" FontSize="13"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="JpStatus" Grid.Column="2"
-                                       VerticalAlignment="Center" FontSize="11"
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       Text="확인 중..."/>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="ZhIcon" Text="○" Grid.Column="0"
-                                       FontSize="13" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       Margin="0,0,8,0"/>
-                            <TextBlock Text="중국어(간체, 중국 본토)" Grid.Column="1" FontSize="13"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock x:Name="ZhStatus" Grid.Column="2"
-                                       VerticalAlignment="Center" FontSize="11"
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       Text="확인 중..."/>
-                        </Grid>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PackIcon" Text="○" Grid.Column="0"
+                                   FontSize="13" VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Margin="0,0,8,0"/>
+                        <TextBlock x:Name="PackName" Grid.Column="1" FontSize="13"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PackStatus" Grid.Column="2"
+                                   VerticalAlignment="Center" FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Text="확인 중..."/>
+                    </Grid>
                 </Border>
+                <TextBlock x:Name="EnglishPackNote" Visibility="Collapsed"
+                           Text="영어 음성 인식은 중국어(간체) 언어팩에 포함돼 있어요."
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"/>
 
                 <TextBlock Text="언어팩이 설치되면 자동으로 확인돼요."
                            FontSize="11" Foreground="{StaticResource TextMutedBrush}"

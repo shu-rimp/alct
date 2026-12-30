@@ -132,6 +132,9 @@
                 <RadioButton x:Name="BtnEn" Content="영어" GroupName="Lang"
                              Tag="en-US" Style="{StaticResource LangBtn}"
                              Margin="4,0,0,0" Checked="OnLangChecked"/>
+                <RadioButton x:Name="BtnKo" Content="한국어" GroupName="Lang"
+                             Tag="ko-KR" Style="{StaticResource LangBtn}"
+                             Margin="4,0,0,0" Checked="OnLangChecked"/>
                 <Rectangle Width="1" Fill="{StaticResource BorderBrush}" Margin="5,4"/>
                 <ToggleButton x:Name="BtnCaption"
                               Style="{StaticResource CaptionBtn}"

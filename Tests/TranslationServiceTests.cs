@@ -18,7 +18,7 @@ public class TranslationServiceTests
         JsonSerializer.Serialize(new { translations = new[] { new { text } } });
 
     [Fact]
-    public async Task TranslateToKoreanAsync_SendsTagHandlingPayload()
+    public async Task TranslateToUserAsync_SendsTagHandlingPayload()
     {
         string? capturedBody = null;
         var handler = new CapturingHttpMessageHandler(DeepLResponse("번역결과"), async req =>
@@ -27,7 +27,7 @@ public class TranslationServiceTests
         });
         var svc = new DeepLTranslationService("test:fx", new HttpClient(handler));
 
-        await svc.TranslateToKoreanAsync("hello", "JA");
+        await svc.TranslateToUserAsync("hello", "JA", "ko-KR");
 
         Assert.NotNull(capturedBody);
         using var doc = JsonDocument.Parse(capturedBody!);
@@ -37,7 +37,7 @@ public class TranslationServiceTests
     }
 
     [Fact]
-    public async Task TranslateFromKoreanAsync_SendsSourceLangKO()
+    public async Task TranslateFromUserAsync_SendsSourceLangKO()
     {
         string? capturedBody = null;
         var handler = new CapturingHttpMessageHandler(DeepLResponse("translation"), async req =>
@@ -46,7 +46,7 @@ public class TranslationServiceTests
         });
         var svc = new DeepLTranslationService("test:fx", new HttpClient(handler));
 
-        await svc.TranslateFromKoreanAsync("안녕", "JA");
+        await svc.TranslateFromUserAsync("안녕", "ko-KR", "JA");
 
         Assert.NotNull(capturedBody);
         using var doc = JsonDocument.Parse(capturedBody!);
@@ -67,24 +67,24 @@ public class TranslationServiceTests
         });
         var svc = new DeepLTranslationService(apiKey, new HttpClient(handler));
 
-        await svc.TranslateToKoreanAsync("test", "EN");
+        await svc.TranslateToUserAsync("test", "EN", "ko-KR");
 
         Assert.Contains(expectedDomain, capturedUri!.Host);
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_ReturnsTranslatedText()
+    public async Task TranslateToUserAsync_ReturnsTranslatedText()
     {
         var svc = new DeepLTranslationService("key:fx", MakeClient(DeepLResponse("안녕하세요")));
-        var result = await svc.TranslateToKoreanAsync("Hello", "EN");
+        var result = await svc.TranslateToUserAsync("Hello", "EN", "ko-KR");
         Assert.Equal("안녕하세요", result);
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_ReturnsInputUnchanged_WhenEmpty()
+    public async Task TranslateToUserAsync_ReturnsInputUnchanged_WhenEmpty()
     {
         var svc = new DeepLTranslationService("key:fx", MakeClient(DeepLResponse("")));
-        var result = await svc.TranslateToKoreanAsync("   ", "JA");
+        var result = await svc.TranslateToUserAsync("   ", "JA", "ko-KR");
         Assert.Equal("   ", result);
     }
 
@@ -97,14 +97,14 @@ public class TranslationServiceTests
         // 한도 초과 시 HTTP 200 + quotaFinished 없이 translatedText에 경고문을 담아 보냄 — 번역문으로 노출되면 안 됨
         var warning = "MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN 07 HOURS 12 MINUTES";
         var svc = new MyMemoryTranslationService(MakeClient(MyMemoryResponse(warning)));
-        await Assert.ThrowsAsync<TranslationRateLimitException>(() => svc.TranslateToKoreanAsync("hello", "EN"));
+        await Assert.ThrowsAsync<TranslationRateLimitException>(() => svc.TranslateToUserAsync("hello", "EN", "ko-KR"));
     }
 
     [Fact]
     public async Task MyMemory_ReturnsTranslatedText_WhenNormal()
     {
         var svc = new MyMemoryTranslationService(MakeClient(MyMemoryResponse("안녕")));
-        var result = await svc.TranslateToKoreanAsync("hello", "EN");
+        var result = await svc.TranslateToUserAsync("hello", "EN", "ko-KR");
         Assert.Equal("안녕", result);
     }
 
@@ -120,7 +120,7 @@ public class TranslationServiceTests
     public async Task DeepL_Batch_ReturnsPerItemResults_InOrder()
     {
         var svc = new DeepLTranslationService("key:fx", MakeClient(DeepLArrayResponse("가", "나")));
-        var result = await svc.TranslateBatchToKoreanAsync(new[] { "a", "b" }, "EN");
+        var result = await svc.TranslateBatchToUserAsync([new("a", "EN"), new("b", "EN")], "ko-KR");
         Assert.Equal(new[] { "가", "나" }, result);
     }
 
@@ -130,7 +130,7 @@ public class TranslationServiceTests
         var handler = new CallCountingHandler(MyMemoryResponse("안녕"));
         var svc = new MyMemoryTranslationService(new HttpClient(handler));
 
-        var result = await svc.TranslateBatchToKoreanAsync(new[] { "a", "   ", "b" }, "EN");
+        var result = await svc.TranslateBatchToUserAsync([new("a", "EN"), new("   ", "EN"), new("b", "EN")], "ko-KR");
 
         Assert.Equal(3, result.Count);          // 입력과 1:1 (빈 줄도 자리 보존)
         Assert.Equal("   ", result[1]);         // 공백 줄은 그대로 통과
@@ -141,7 +141,7 @@ public class TranslationServiceTests
     public async Task Gemini_Batch_ParsesNumberedLines_BackToItems()
     {
         var svc = new GeminiTranslationService("key", MakeClient(GeminiResponse("1. 가\n2. 나")));
-        var result = await svc.TranslateBatchToKoreanAsync(new[] { "a", "b" }, "en-US");
+        var result = await svc.TranslateBatchToUserAsync([new("a", "en-US"), new("b", "en-US")], "ko-KR");
         Assert.Equal(new[] { "가", "나" }, result);
     }
 
@@ -150,7 +150,7 @@ public class TranslationServiceTests
     {
         // 모델이 2번 줄을 빠뜨림 → 빠진 줄은 원문 그대로 유지(1:1 정렬 보장)
         var svc = new GeminiTranslationService("key", MakeClient(GeminiResponse("1. 가")));
-        var result = await svc.TranslateBatchToKoreanAsync(new[] { "a", "b" }, "en-US");
+        var result = await svc.TranslateBatchToUserAsync([new("a", "en-US"), new("b", "en-US")], "ko-KR");
         Assert.Equal(new[] { "가", "b" }, result);
     }
 }

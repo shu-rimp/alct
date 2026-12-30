@@ -41,7 +41,15 @@ public partial class MainWindow
             _updatingLang = true;
             Dispatcher.Invoke(() => _settings.SetSourceLang(lang));
             _updatingLang = false;
-            await HandleSourceLangChangedAsync(lang);
+            await HandleSourceLangChangedAsync(lang, fromQuickOverlay: true);
+        };
+
+        // 번역 엔진에만 영향을 주므로 라이브 캡션은 건드리지 않는다
+        _settings.UserLangChanged += lang =>
+        {
+            _userSettings.UserLang = lang;
+            UserSettingsService.Save(_userSettings);
+            _lastInputTranslation = null;
         };
 
         _langOverlay.CaptionModeChanged += async enabled =>

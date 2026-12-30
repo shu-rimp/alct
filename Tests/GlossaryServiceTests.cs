@@ -113,61 +113,61 @@ public class MyMemoryTagPreservationTests
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_MasksTermsAndRestores_InSingleCall()
+    public async Task TranslateToUserAsync_MasksTermsAndRestores_InSingleCall()
     {
         // <x>궁</x>, <x>폭탄</x>이 토큰으로 마스킹돼 줄 전체가 1회 번역되고, 응답에서 용어로 복원됨
         var t0 = MyMemoryTranslationService.MaskToken(0);
         var t1 = MyMemoryTranslationService.MaskToken(1);
         var svc = Svc($"적 {t0} 그리고 {t1} 사용", out var handler);
 
-        var result = await svc.TranslateToKoreanAsync("enemy <x>궁</x> and <x>폭탄</x> use", "en-US");
+        var result = await svc.TranslateToUserAsync("enemy <x>궁</x> and <x>폭탄</x> use", "en-US", "ko-KR");
 
         Assert.Equal("적 궁 그리고 폭탄 사용", result);
         Assert.Equal(1, handler.CallCount);  // 조각 분할 없이 1회
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_CorrectsParticleByBatchim()
+    public async Task TranslateToUserAsync_CorrectsParticleByBatchim()
     {
         // MT가 토큰에 붙인 '가'를 용어(궁=받침O) 받침에 맞게 '이'로 보정
         var t0 = MyMemoryTranslationService.MaskToken(0);
         var svc = Svc($"{t0}가 필요해", out _);
 
-        var result = await svc.TranslateToKoreanAsync("need <x>궁</x>", "en-US");
+        var result = await svc.TranslateToUserAsync("need <x>궁</x>", "en-US", "ko-KR");
 
         Assert.Equal("궁이 필요해", result);
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_TagOnlyLine_SkipsApiCall()
+    public async Task TranslateToUserAsync_TagOnlyLine_SkipsApiCall()
     {
         var t0 = MyMemoryTranslationService.MaskToken(0);
         var svc = Svc(t0, out var handler);
 
-        var result = await svc.TranslateToKoreanAsync("<x>궁</x>", "en-US");
+        var result = await svc.TranslateToUserAsync("<x>궁</x>", "en-US", "ko-KR");
 
         Assert.Equal("궁", result);
         Assert.Equal(0, handler.CallCount);  // 번역할 텍스트 없음 → 호출 안 함
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_DroppedToken_FallsBackToAppend()
+    public async Task TranslateToUserAsync_DroppedToken_FallsBackToAppend()
     {
         // 응답에 토큰이 없으면(MT 누락) 용어를 잃지 않고 끝에 덧붙임
         var svc = Svc("적이 공격", out _);
 
-        var result = await svc.TranslateToKoreanAsync("enemy <x>궁</x> attack", "en-US");
+        var result = await svc.TranslateToUserAsync("enemy <x>궁</x> attack", "en-US", "ko-KR");
 
         Assert.StartsWith("적이 공격", result);
         Assert.Contains("궁", result);
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_NoTags_TranslatesWholeLine()
+    public async Task TranslateToUserAsync_NoTags_TranslatesWholeLine()
     {
         var svc = Svc("안녕", out var handler);
 
-        var result = await svc.TranslateToKoreanAsync("こんにちは", "ja-JP");
+        var result = await svc.TranslateToUserAsync("こんにちは", "ja-JP", "ko-KR");
 
         Assert.Equal("안녕", result);
         Assert.Equal(1, handler.CallCount);
@@ -180,53 +180,53 @@ public class GlossaryTranslationDecoratorTests
     {
         public string? CapturedText;
         public IReadOnlyList<string>? CapturedBatch;
-        public Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+        public Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
         {
             CapturedText = text;
             return Task.FromResult("번역결과");
         }
-        public Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
         {
-            CapturedBatch = texts;
-            return Task.FromResult<IReadOnlyList<string>>(texts.Select(_ => "번역결과").ToList());
+            CapturedBatch = items.Select(i => i.Text).ToList();
+            return Task.FromResult<IReadOnlyList<string>>(items.Select(_ => "번역결과").ToList());
         }
-        public Task<string> TranslateFromKoreanAsync(string text, string targetLang) => Task.FromResult(text);
+        public Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default) => Task.FromResult(text);
         public string MapLanguageCode(string bcp47) => bcp47;
     }
 
     [Fact]
-    public async Task TranslateToKoreanAsync_SendsGlossaryAppliedText_ToInnerEngine()
+    public async Task TranslateToUserAsync_SendsGlossaryAppliedText_ToInnerEngine()
     {
         var glossary = new GlossaryService("""{ "languages": { "ja-JP": { "윙맨": ["ウィングマン"] } } }""");
         var inner = new CapturingTranslationService();
         var decorated = new GlossaryTranslationDecorator(inner, glossary);
 
-        await decorated.TranslateToKoreanAsync("ウィングマン強い", "ja-JP");
+        await decorated.TranslateToUserAsync("ウィングマン強い", "ja-JP", "ko-KR");
 
         Assert.Equal("<x>윙맨</x>強い", inner.CapturedText);
     }
 
     [Fact]
-    public async Task TranslateBatchToKoreanAsync_AppliesGlossaryPerItem_ToInnerEngine()
+    public async Task TranslateBatchToUserAsync_AppliesGlossaryPerItem_ToInnerEngine()
     {
         var glossary = new GlossaryService("""{ "languages": { "ja-JP": { "윙맨": ["ウィングマン"] } } }""");
         var inner = new CapturingTranslationService();
         var decorated = new GlossaryTranslationDecorator(inner, glossary);
 
-        var result = await decorated.TranslateBatchToKoreanAsync(new[] { "ウィングマン強い", "普通の行" }, "ja-JP");
+        var result = await decorated.TranslateBatchToUserAsync([new("ウィングマン強い", "ja-JP"), new("普通の行", "ja-JP")], "ko-KR");
 
         Assert.Equal(new[] { "<x>윙맨</x>強い", "普通の行" }, inner.CapturedBatch);
         Assert.Equal(2, result.Count);
     }
 
     [Fact]
-    public async Task TranslateFromKoreanAsync_PassesThrough_WithoutGlossary()
+    public async Task TranslateFromUserAsync_PassesThrough_WithoutGlossary()
     {
         var glossary = new GlossaryService("""{ "languages": { "ja-JP": { "윙맨": ["ウィングマン"] } } }""");
         var inner = new CapturingTranslationService();
         var decorated = new GlossaryTranslationDecorator(inner, glossary);
 
-        var result = await decorated.TranslateFromKoreanAsync("윙맨 좋다", "ja-JP");
+        var result = await decorated.TranslateFromUserAsync("윙맨 좋다", "ko-KR", "ja-JP");
 
         Assert.Equal("윙맨 좋다", result);
     }

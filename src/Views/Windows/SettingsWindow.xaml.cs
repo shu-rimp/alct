@@ -12,6 +12,7 @@ namespace AlctClient.Views.Windows;
 public partial class SettingsWindow : Window
 {
     public event Action<string>? SourceLangChanged;
+    public event Action<string>? UserLangChanged;
     public event Action<bool>? CaptionModeChanged;
     public event Action<string>? DeepLApiKeyChanged;
     public event Action<string>? GeminiApiKeyChanged;
@@ -29,6 +30,7 @@ public partial class SettingsWindow : Window
     public event Action<bool>? CaptureRegionModeChanged; // true = 직접 지정
 
     private bool _allowClose;
+    private bool _ocrSupportsKorean = true;  // 엔진 로드가 끝나면 갱신된다
     private bool _suppressMonitorEvent;
     private bool _suppressChatHideEvent;
     private string _deepLApiKey   = string.Empty;
@@ -44,6 +46,8 @@ public partial class SettingsWindow : Window
             return selected?.Tag as string ?? "ja-JP";
         }
     }
+
+    public string UserLang => (UserLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? UserSettings.DEFAULT_USER_LANG;
 
     public string DeepLApiKey => _deepLApiKey;
     public string MyMemoryEmail => _myMemoryEmail;
@@ -126,16 +130,19 @@ public partial class SettingsWindow : Window
 
     public void SetMyMemoryEmail(string email) => _myMemoryEmail = email;
 
-    public void SetSourceLang(string lang)
+    public void SetSourceLang(string lang) => SelectByTag(SourceLangCombo, lang);
+    public void SetUserLang(string lang)   => SelectByTag(UserLangCombo, lang);
+
+    private static void SelectByTag(WpfComboBox combo, string tag)
     {
-        foreach (ComboBoxItem item in SourceLangCombo.Items)
-        {
-            if (item.Tag as string == lang)
-            {
-                SourceLangCombo.SelectedItem = item;
-                return;
-            }
-        }
+        if (combo.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == tag) is { } item)
+            combo.SelectedItem = item;
+    }
+
+    public void SetOcrSupportsKorean(bool supported)
+    {
+        _ocrSupportsKorean = supported;
+        UpdateLanguageWarning();
     }
 
     public void SetCaptionMode(bool enabled) => CaptionMonitorToggle.IsChecked = enabled;
@@ -235,7 +242,28 @@ public partial class SettingsWindow : Window
     // ── 이벤트 핸들러 ──
 
     private void OnSourceLangChanged(object sender, SelectionChangedEventArgs e)
-        => SourceLangChanged?.Invoke(SourceLang);
+    {
+        SourceLangChanged?.Invoke(SourceLang);
+        UpdateLanguageWarning();
+    }
+
+    private void OnUserLangChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UserLangChanged?.Invoke(UserLang);
+        UpdateLanguageWarning();
+    }
+
+    private void UpdateLanguageWarning()
+    {
+        if (UserLangCombo is null || LanguageWarning is null) return;  // XAML 로드 중
+
+        var warning =
+            SourceLang == UserLang ? "⚠️ 두 언어가 같아서 번역할 내용이 없어요."
+            : SourceLang == "ko-KR" && !_ocrSupportsKorean ? "⚠️ 이 PC에서는 화면의 한국어를 읽을 수 없어요. Windows 캡처 도구를 업데이트한 뒤 앱을 다시 켜주세요."
+            : null;
+        LanguageWarning.Text = warning ?? "";
+        LanguageWarning.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void OnVoiceEngineChanged(object sender, SelectionChangedEventArgs e)
     {

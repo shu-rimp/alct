@@ -8,4 +8,5 @@ namespace AlctClient.Core;
 internal interface IOcrEngine : IDisposable
 {
     IReadOnlyList<OcrLineReconstructor.Fragment> Recognize(Bitmap bitmap);
+    bool SupportsKorean { get; }
 }

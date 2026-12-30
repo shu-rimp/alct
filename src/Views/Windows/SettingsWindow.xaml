@@ -341,16 +341,37 @@
                                            FontSize="13" FontWeight="SemiBold"
                                            VerticalAlignment="Center"/>
                                 <utils:HintIcon Margin="4,0,0,0" VerticalAlignment="Center"
-                                                Guide="한국어로 번역할 언어를 선택하세요."/>
+                                                Guide="음성·텍스트는 상대 언어에서 내 언어로, 입력은 내 언어에서 상대 언어로 번역해요."/>
                             </StackPanel>
-                            <ComboBox x:Name="SourceLangCombo"
-                                      Width="150" HorizontalAlignment="Left"
-                                      Style="{StaticResource DarkComboBox}"
-                                      SelectionChanged="OnSourceLangChanged">
-                                <ComboBoxItem Content="일본어" Tag="ja-JP" IsSelected="True"/>
-                                <ComboBoxItem Content="중국어" Tag="zh-CN"/>
-                                <ComboBoxItem Content="영어"   Tag="en-US"/>
-                            </ComboBox>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel>
+                                    <TextBlock Text="상대 언어" FontSize="11" Margin="0,0,0,5"
+                                               Foreground="{StaticResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="SourceLangCombo" Width="140"
+                                              Style="{StaticResource DarkComboBox}"
+                                              SelectionChanged="OnSourceLangChanged">
+                                        <ComboBoxItem Content="일본어" Tag="ja-JP" IsSelected="True"/>
+                                        <ComboBoxItem Content="중국어" Tag="zh-CN"/>
+                                        <ComboBoxItem Content="영어"   Tag="en-US"/>
+                                        <ComboBoxItem Content="한국어" Tag="ko-KR"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="16,0,0,0">
+                                    <TextBlock Text="내 언어" FontSize="11" Margin="0,0,0,5"
+                                               Foreground="{StaticResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="UserLangCombo" Width="140"
+                                              Style="{StaticResource DarkComboBox}"
+                                              SelectionChanged="OnUserLangChanged">
+                                        <ComboBoxItem Content="한국어" Tag="ko-KR" IsSelected="True"/>
+                                        <ComboBoxItem Content="일본어" Tag="ja-JP"/>
+                                        <ComboBoxItem Content="중국어" Tag="zh-CN"/>
+                                        <ComboBoxItem Content="영어"   Tag="en-US"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock x:Name="LanguageWarning" Visibility="Collapsed"
+                                       Foreground="{StaticResource TextWarnBrush}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
 
                         <Separator Margin="0,26,0,22"/>
@@ -543,7 +564,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="텍스트 번역" Style="{StaticResource CardTitle}" Margin="0"/>
-                                    <TextBlock Text="텍스트를 한국어로 번역해요."
+                                    <TextBlock Text="텍스트를 내 언어로 번역해요."
                                                Foreground="{StaticResource TextMutedBrush}"
                                                FontSize="11" TextWrapping="Wrap"
                                                Margin="0,3,0,0"/>

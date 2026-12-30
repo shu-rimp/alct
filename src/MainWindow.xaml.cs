@@ -31,7 +31,12 @@ public partial class MainWindow : Window
         _ocr          = new LocalOcrService();
         _ = Task.Run(() =>  // 첫 핫키 지연 방지용 모델 사전 로드 — 실패해도 첫 OCR 시 다시 시도/안내
         {
-            try { _ocr.Warmup(); }
+            try
+            {
+                _ocr.Warmup();
+                var readsKorean = _ocr.SupportsKorean;
+                Dispatcher.InvokeAsync(() => _settings.SetOcrSupportsKorean(readsKorean));
+            }
             catch (Exception ex) { Logger.Error("OcrWarmup", ex); }
         });
         _ = GlossaryService.Instance.RefreshFromServerAsync(serverUrl);
@@ -43,6 +48,7 @@ public partial class MainWindow : Window
         _settings.SetLangblyApiKey(langblyApiKey);
         _settings.SetMyMemoryEmail(myMemoryEmail);
         _settings.SetSourceLang(_userSettings.SourceLang);
+        _settings.SetUserLang(_userSettings.EffectiveUserLang);
         _settings.SetCaptionMode(_userSettings.CaptionModeEnabled);
         _settings.SetVoiceEngine(voiceEngine);
         _settings.SetTextEngine(textEngine);

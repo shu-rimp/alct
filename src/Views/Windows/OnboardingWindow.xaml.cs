@@ -31,18 +31,16 @@ public partial class OnboardingWindow : Window
     private readonly uint _inputMods;
     private readonly uint _inputVKey;
 
-    private readonly Dictionary<string, bool> _installStatus = new()
-    {
-        ["ja-JP"] = false,
-        ["zh-CN"] = false,
-    };
+    private string _sourceLang;
+    private bool _packInstalled;
 
     private DispatcherTimer? _pollTimer;
 
     public event Action<string, string, string, string>? ApiKeysRegistered;
+    public event Action<string>? SourceLangSelected;
     public event Action? OnboardingCompleted;
 
-    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey)
+    public OnboardingWindow(uint captureMods, uint captureVKey, uint inputMods, uint inputVKey, string sourceLang)
     {
         _voiceSupported = WindowsApiHelper.IsLiveCaptionSupported();
         _installOnly    = false;
@@ -51,19 +49,30 @@ public partial class OnboardingWindow : Window
         _captureVKey = captureVKey;
         _inputMods   = inputMods;
         _inputVKey   = inputVKey;
+        _sourceLang  = sourceLang;
+        SelectPackLang();
         Loaded += OnWindowLoaded;
     }
 
-    private OnboardingWindow()
+    private OnboardingWindow(string sourceLang)
     {
         _voiceSupported = true;
         _installOnly    = true;
         InitializeComponent();
         Title = "음성 번역 준비";
+        _sourceLang = sourceLang;
+        PackLangPanel.Visibility = Visibility.Collapsed;
+        PackGuide.Text = "아래 영상을 따라 Windows Live Captions 언어팩을 설치해주세요. 약 1-3분 정도 소요돼요.";
         Loaded += OnWindowLoaded;
     }
 
-    public static OnboardingWindow ForLanguagePackInstall() => new();
+    public static OnboardingWindow ForLanguagePackInstall(string sourceLang) => new(sourceLang);
+
+    private void SelectPackLang()
+    {
+        foreach (var button in new[] { PackJa, PackZh, PackEn, PackKo })
+            button.IsChecked = button.Tag as string == _sourceLang;
+    }
 
     private async Task LoadLogoAsync()
     {
@@ -213,54 +222,49 @@ public partial class OnboardingWindow : Window
 
     private void ResetVoiceSetupStatus()
     {
-        _installStatus["ja-JP"] = false;
-        _installStatus["zh-CN"] = false;
-
-        JpStatus.Text = ZhStatus.Text = "확인 중...";
-        JpStatus.Foreground = ZhStatus.Foreground =
-            (SolidColorBrush)FindResource("TextMutedBrush");
-        JpIcon.Text = ZhIcon.Text = "○";
-        JpIcon.Foreground = ZhIcon.Foreground =
-            (SolidColorBrush)FindResource("TextMutedBrush");
-        VoiceSetupNextBtn.IsEnabled = false;
+        _packInstalled = false;
+        PackName.Text = LanguagePackService.RequiredPack(_sourceLang) switch
+        {
+            "ja-JP" => "일본어(일본)",
+            "zh-CN" => "중국어(간체, 중국 본토)",
+            "ko-KR" => "한국어(대한민국)",
+            var other => other,
+        };
+        EnglishPackNote.Visibility = _sourceLang == "en-US" ? Visibility.Visible : Visibility.Collapsed;
+        UpdateInstallStatusUI(false, "확인 중...");
     }
 
+    // 고른 언어의 팩 하나만 확인한다 — 다른 언어를 쓰게 되면 그때 설치를 안내한다
     private async Task PollInstallStatusAsync()
     {
-        var jpTask = LanguagePackService.IsInstalledAsync("ja-JP");
-        var zhTask = LanguagePackService.IsInstalledAsync("zh-CN");
-        await Task.WhenAll(jpTask, zhTask);
+        var lang = _sourceLang;
+        bool installed = await LanguagePackService.IsInstalledAsync(lang);
+        if (lang != _sourceLang) return;  // 확인하는 사이 언어를 바꿨다
 
-        bool jp = jpTask.Result;
-        bool zh = zhTask.Result;
+        if (installed != _packInstalled)
+            Logger.Info("Preflight", $"Language pack status changed — lang={lang}, installed={installed}");
+        _packInstalled = installed;
 
-        bool jpChanged = jp != _installStatus["ja-JP"];
-        bool zhChanged = zh != _installStatus["zh-CN"];
-        _installStatus["ja-JP"] = jp;
-        _installStatus["zh-CN"] = zh;
-
-        if (jpChanged || zhChanged)
-            Logger.Info("Preflight", $"Language pack status changed — ja-JP={jp}, zh-CN={zh}");
-
-        Dispatcher.Invoke(() => UpdateInstallStatusUI(jp, zh));
+        UpdateInstallStatusUI(installed, installed ? "설치 확인됨" : "설치 대기 중");
     }
 
-    private void UpdateInstallStatusUI(bool jp, bool zh)
+    private void UpdateInstallStatusUI(bool installed, string status)
     {
-        var successColor = (SolidColorBrush)FindResource("TextSuccessBrush");
-        var mutedColor   = (SolidColorBrush)FindResource("TextMutedBrush");
+        var brush = (SolidColorBrush)FindResource(installed ? "TextSuccessBrush" : "TextMutedBrush");
+        PackIcon.Text = installed ? "✓" : "○";
+        PackIcon.Foreground = brush;
+        PackStatus.Text = status;
+        PackStatus.Foreground = brush;
+        VoiceSetupNextBtn.IsEnabled = installed;
+    }
 
-        JpIcon.Text       = jp ? "✓" : "○";
-        JpIcon.Foreground = jp ? successColor : mutedColor;
-        JpStatus.Text     = jp ? "설치 확인됨" : "설치 대기 중";
-        JpStatus.Foreground = jp ? successColor : mutedColor;
-
-        ZhIcon.Text       = zh ? "✓" : "○";
-        ZhIcon.Foreground = zh ? successColor : mutedColor;
-        ZhStatus.Text     = zh ? "설치 확인됨" : "설치 대기 중";
-        ZhStatus.Foreground = zh ? successColor : mutedColor;
-
-        VoiceSetupNextBtn.IsEnabled = jp && zh;
+    private void OnPackLangChecked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || (sender as FrameworkElement)?.Tag is not string lang || lang == _sourceLang) return;
+        _sourceLang = lang;
+        SourceLangSelected?.Invoke(lang);
+        ResetVoiceSetupStatus();
+        _ = PollInstallStatusAsync();
     }
 
     private void OnOpenLiveCaptions(object sender, RoutedEventArgs e) => LaunchLiveCaptions();

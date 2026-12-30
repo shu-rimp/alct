@@ -39,29 +39,27 @@ public sealed class LangblyTranslationService : ITranslationService
     };
 
     // UI 미노출 엔진 — context 전달은 생략
-    public async Task<string> TranslateToKoreanAsync(string text, string sourceLang, string? context = null, CancellationToken ct = default)
+    public async Task<string> TranslateToUserAsync(string text, string sourceLang, string userLang, string? context = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
-        return await CallAsync(ITranslationService.StripXmlTags(text), MapLanguageCode(sourceLang), "ko", ct);
+        return await CallAsync(ITranslationService.StripXmlTags(text), MapLanguageCode(sourceLang), MapLanguageCode(userLang), ct);
     }
 
     // 배치 API가 없어 줄마다 순차 호출(UI 미노출 엔진 — 단순하게 유지)
-    public async Task<IReadOnlyList<string>> TranslateBatchToKoreanAsync(IReadOnlyList<string> texts, string sourceLang, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> TranslateBatchToUserAsync(IReadOnlyList<TranslationItem> items, string userLang, CancellationToken ct = default)
     {
-        if (texts.Count == 0 || string.IsNullOrEmpty(_apiKey)) return texts;
-        var source = MapLanguageCode(sourceLang);
-        var results = new string[texts.Count];
-        for (int i = 0; i < texts.Count; i++)
-            results[i] = string.IsNullOrWhiteSpace(texts[i])
-                ? texts[i]
-                : await CallAsync(ITranslationService.StripXmlTags(texts[i]), source, "ko", ct);
+        var results = new List<string>(items.Count);
+        foreach (var item in items)
+            results.Add(await RequestTimeout.RunAsync(
+                limit => TranslateToUserAsync(item.Text, item.SourceLang, userLang, ct: limit), ct));
         return results;
     }
 
-    public async Task<string> TranslateFromKoreanAsync(string text, string targetLang)
+    public async Task<string> TranslateFromUserAsync(string text, string userLang, string targetLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text) || string.IsNullOrEmpty(_apiKey)) return text;
-        return await CallAsync(text, "ko", MapLanguageCode(targetLang));
+        return await RequestTimeout.RunAsync(
+            limit => CallAsync(text, MapLanguageCode(userLang), MapLanguageCode(targetLang), limit), ct);
     }
 
     private async Task<string> CallAsync(string text, string source, string target, CancellationToken ct = default)
@@ -77,7 +75,7 @@ public sealed class LangblyTranslationService : ITranslationService
         var response = await _http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
 
-        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         return doc.RootElement
             .GetProperty("data")
             .GetProperty("translations")[0]

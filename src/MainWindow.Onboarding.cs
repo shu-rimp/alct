@@ -11,9 +11,11 @@ public partial class MainWindow
 
         var onboarding = new OnboardingWindow(
             _userSettings.CaptureHotkeyModifiers, _userSettings.CaptureHotkeyVKey,
-            _userSettings.InputHotkeyModifiers,   _userSettings.InputHotkeyVKey);
+            _userSettings.InputHotkeyModifiers,   _userSettings.InputHotkeyVKey,
+            _userSettings.SourceLang);
 
         onboarding.ApiKeysRegistered  += OnOnboardingApiKeysRegistered;
+        onboarding.SourceLangSelected += OnOnboardingSourceLangSelected;
         onboarding.OnboardingCompleted += OnOnboardingReachedDone;
 
         onboarding.ShowDialog();
@@ -26,6 +28,16 @@ public partial class MainWindow
     {
         _userSettings.OnboardingComplete = true;
         UserSettingsService.Save(_userSettings);
+    }
+
+    private void OnOnboardingSourceLangSelected(string lang)
+    {
+        _userSettings.SourceLang = lang;
+        UserSettingsService.Save(_userSettings);
+        // 화면만 맞춘다 — 변경 처리까지 하면 설치 안내용으로 띄운 라이브 캡션을 재시작해 숨겨버린다
+        _updatingLang = true;
+        _settings.SetSourceLang(lang);
+        _updatingLang = false;
     }
 
     private void OnOnboardingApiKeysRegistered(string deepLKey, string geminiKey, string langblyKey, string myMemoryEmail)

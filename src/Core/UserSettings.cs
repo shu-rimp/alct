@@ -1,8 +1,26 @@
+using System.Text.Json.Serialization;
+
 namespace AlctClient.Core;
 
 public class UserSettings
 {
+    public const string DEFAULT_USER_LANG = "ko-KR";
+
+    // 상대 언어 — 음성·채팅을 읽을 언어이자 입력 번역의 도착 언어
     public string SourceLang { get; set; } = "ja-JP";
+
+    // 내 언어 — 번역 결과의 언어이자 입력 번역의 출발 언어. null = 아직 고른 적 없음
+    public string? UserLang { get; set; }
+
+    [JsonIgnore]
+    public string EffectiveUserLang => UserLang ?? DEFAULT_USER_LANG;
+
+    // 내 언어를 고를 수 없던 버전에서 온 사용자는 늘 한국어로 번역받았다 — 기본값이 바뀌어도 그대로 유지한다
+    internal void Migrate()
+    {
+        if (OnboardingComplete) UserLang ??= DEFAULT_USER_LANG;
+    }
+
     public bool CaptionModeEnabled { get; set; } = false;
     public double OverlayOpacity { get; set; } = 0.7;
     public double OverlayFontSize { get; set; } = 15;
